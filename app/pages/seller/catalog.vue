@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import SellerProductCreateForm from '~~/app/features/catalog/ui/SellerProductCreateForm.vue';
 import SellerProductsList from '~~/app/features/catalog/ui/SellerProductsList.vue';
 
@@ -40,17 +41,23 @@ onMounted(async () => {
 
 <template>
   <main v-if="accessReady" class="mx-auto max-w-2xl p-6 space-y-6">
-    <h1 class="text-3xl font-semibold">Seller catalog</h1>
-    <SellerProductCreateForm
-      :title="title"
-      :price-minor="priceMinor"
-      :busy="sellerCatalogStore.busy"
-      :error-text="sellerCatalogStore.errorText"
-      @submit="createProduct"
-      @update:title="title = $event"
-      @update:price-minor="priceMinor = $event"
-    />
-    <SellerProductsList :items="sellerCatalogStore.items" />
+    <Card>
+      <CardHeader>
+        <CardTitle>Seller catalog</CardTitle>
+      </CardHeader>
+      <CardContent class="space-y-6">
+        <SellerProductCreateForm
+          :title="title"
+          :price-minor="priceMinor"
+          :busy="sellerCatalogStore.busy"
+          :error-text="sellerCatalogStore.errorText"
+          @submit="createProduct"
+          @update:title="title = $event"
+          @update:price-minor="priceMinor = $event"
+        />
+        <SellerProductsList :items="sellerCatalogStore.items" />
+      </CardContent>
+    </Card>
   </main>
   <main v-else class="mx-auto max-w-2xl p-6">
     <p>Loading...</p>
