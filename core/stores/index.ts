@@ -1,5 +1,13 @@
 import { defineStore } from 'pinia';
-import { createMvpApi, type ProductDto, type SpinHistoryRowDto, type SpinQuoteResponse, type UserDto, type WalletDto } from '~~/core/api';
+import {
+  createMvpApi,
+  type GiftCodeResponse,
+  type ProductDto,
+  type SpinHistoryRowDto,
+  type SpinQuoteResponse,
+  type UserDto,
+  type WalletDto,
+} from '~~/core/api';
 
 const makeIdempotencyKey = (prefix: string) => `${prefix}_${Date.now()}_${Math.floor(Math.random() * 100_000)}`;
 
@@ -167,5 +175,55 @@ export const useSpinHistoryStore = defineStore('spinHistory', () => {
   return {
     rows,
     refresh,
+  };
+});
+
+export const useGiftCodesStore = defineStore('giftCodes', () => {
+  const api = createMvpApi($fetch);
+
+  const createdGift = ref<GiftCodeResponse | null>(null);
+  const redeemedGift = ref<GiftCodeResponse | null>(null);
+  const giftError = ref<string | null>(null);
+  const creating = ref(false);
+  const redeeming = ref(false);
+
+  async function createGift(payload: { maxUses: number; discountBerries: number; ttlHours?: number }) {
+    creating.value = true;
+    giftError.value = null;
+    createdGift.value = null;
+    try {
+      createdGift.value = await api.gifts.create(payload);
+      return createdGift.value;
+    } catch (error) {
+      giftError.value = (error as Error).message;
+      throw error;
+    } finally {
+      creating.value = false;
+    }
+  }
+
+  async function redeemGift(code: string) {
+    redeeming.value = true;
+    giftError.value = null;
+    redeemedGift.value = null;
+    try {
+      redeemedGift.value = await api.gifts.redeem(code);
+      return redeemedGift.value;
+    } catch (error) {
+      giftError.value = (error as Error).message;
+      throw error;
+    } finally {
+      redeeming.value = false;
+    }
+  }
+
+  return {
+    createdGift,
+    redeemedGift,
+    giftError,
+    creating,
+    redeeming,
+    createGift,
+    redeemGift,
   };
 });

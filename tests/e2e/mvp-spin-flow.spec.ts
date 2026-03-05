@@ -83,6 +83,34 @@ test.describe('MVP spin flow (TDD)', () => {
     await expect(page.getByTestId('spin-result-odds')).toBeVisible();
   });
 
+  test('seller can issue gift code and buyer can apply it in quote', async ({ page }) => {
+    await page.goto('/api/v1/auth/mock-login?provider=google&role=SELLER&returnTo=/issuer/gifts');
+    await page.waitForURL('**/issuer/gifts');
+    await expect(page.getByText('Issue Gift Codes')).toBeVisible();
+
+    await page.getByTestId('gift-max-uses').fill('1');
+    await page.getByTestId('gift-discount').fill('40');
+    await page.getByTestId('gift-create').click();
+
+    const createdCode = (await page.getByTestId('gift-created-code').innerText()).trim();
+    expect(createdCode).toContain('GIFT-');
+
+    await page.goto('/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose');
+    await page.waitForURL('**/spin/compose');
+    await expect(page.getByTestId('selected-count')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+
+    await page.getByTestId('product-card-0-add-to-spin').dblclick();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 1');
+    await page.getByTestId('product-card-1-add-to-spin').dblclick();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 2');
+
+    await page.getByTestId('gift-code-input').fill(createdCode);
+    await page.getByTestId('spin-quote-button').click();
+    await expect(page.getByText(`Gift: ${createdCode}`)).toBeVisible();
+    await expect(page.getByTestId('spin-quote-discount')).not.toHaveText('Discount: 0 berries');
+  });
+
   test('spin is persisted in history with detailed fields', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('auth-login-google').click();

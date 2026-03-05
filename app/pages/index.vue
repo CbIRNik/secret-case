@@ -39,6 +39,13 @@ await sessionStore.refreshMe();
         >
           Login with GitHub
         </a>
+        <a
+          data-testid="auth-login-seller"
+          href="/api/v1/auth/mock-login?provider=google&role=SELLER"
+          class="rounded border px-3 py-2"
+        >
+          Login as Seller
+        </a>
       </div>
       <p v-if="sessionStore.authError" class="text-sm text-red-600">{{ sessionStore.authError }}</p>
     </section>
@@ -70,6 +77,8 @@ await sessionStore.refreshMe();
       <div class="flex gap-2">
         <a href="/spin/compose" class="rounded border px-3 py-2">Go to compose</a>
         <a href="/profile/history" class="rounded border px-3 py-2">Go to history</a>
+        <a href="/issuer/gifts" class="rounded border px-3 py-2">Issue gifts</a>
+        <a href="/gifts/redeem" class="rounded border px-3 py-2">Redeem gift</a>
       </div>
     </section>
 

@@ -60,6 +60,17 @@ export interface SpinHistoryResponse {
   items: SpinHistoryRowDto[];
 }
 
+export interface GiftCodeResponse {
+  code: string;
+  issuerId?: string;
+  discountBerries: number;
+  maxUses?: number;
+  usesCount?: number;
+  remainingUses?: number;
+  expiresAt: string | null;
+  createdAt?: string;
+}
+
 interface SpinQuotePayload {
   productIds: string[];
   excludedProductIds?: string[];
@@ -104,6 +115,18 @@ export function createMvpApi(fetcher: FetchFn) {
           body: payload,
         }),
       history: () => fetcher<SpinHistoryResponse>('/api/v1/me/history/spins'),
+    },
+    gifts: {
+      redeem: (code: string) =>
+        fetcher<GiftCodeResponse>('/api/v1/gifts/redeem', {
+          method: 'POST',
+          body: { code },
+        }),
+      create: (payload: { maxUses: number; discountBerries: number; ttlHours?: number }) =>
+        fetcher<GiftCodeResponse>('/api/v1/issuer/gifts', {
+          method: 'POST',
+          body: payload,
+        }),
     },
   };
 }
