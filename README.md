@@ -36,6 +36,27 @@ bun run prisma:seed
 bun run dev:prisma
 ```
 
+## Better Auth mode (Google/GitHub)
+1. Set envs in `.env`:
+```bash
+AUTH_PROVIDER=better-auth
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=<32+ chars>
+OAUTH_GOOGLE_CLIENT_ID=<...>
+OAUTH_GOOGLE_CLIENT_SECRET=<...>
+OAUTH_GITHUB_CLIENT_ID=<...>
+OAUTH_GITHUB_CLIENT_SECRET=<...>
+```
+2. Apply migrations + seed:
+```bash
+bun run prisma:migrate:dev
+bun run prisma:seed
+```
+3. Run app:
+```bash
+bun run dev:prisma
+```
+
 ## Docker run
 Build image:
 ```bash

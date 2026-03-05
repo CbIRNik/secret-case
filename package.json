@@ -16,17 +16,19 @@
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f app",
-    "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui",
-    "test:e2e:headed": "playwright test --headed",
+    "test:e2e": "AUTH_PROVIDER=mock MVP_PERSISTENCE_DRIVER=memory playwright test",
+    "test:e2e:ui": "AUTH_PROVIDER=mock MVP_PERSISTENCE_DRIVER=memory playwright test --ui",
+    "test:e2e:headed": "AUTH_PROVIDER=mock MVP_PERSISTENCE_DRIVER=memory playwright test --headed",
     "test:e2e:install": "playwright install chromium"
   },
   "prisma": {
     "seed": "bun run prisma/seed.ts"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "^1.5.3",
     "@prisma/adapter-pg": "^7.4.2",
     "@prisma/client": "^7.4.2",
+    "better-auth": "",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-vue-next": "^0.562.0",
@@ -39,6 +41,7 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@better-auth/cli": "^1.4.21",
     "@pinia/nuxt": "^0.11.3",
     "@playwright/test": "^1.58.2",
     "@tailwindcss/vite": "^4.2.1",

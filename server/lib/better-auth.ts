@@ -1,0 +1,74 @@
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { getPrismaClient } from './persistence/prisma-client';
+
+function hasOAuthCredentials(clientId: string, clientSecret: string) {
+  return clientId.length > 0 && clientSecret.length > 0;
+}
+
+export function isBetterAuthEnabled() {
+  return process.env.AUTH_PROVIDER === 'better-auth';
+}
+
+let authInstance: ReturnType<typeof betterAuth> | null = null;
+
+export function getBetterAuth() {
+  if (!isBetterAuthEnabled()) {
+    return null;
+  }
+
+  if (authInstance) {
+    return authInstance;
+  }
+
+  const googleClientId = process.env.OAUTH_GOOGLE_CLIENT_ID ?? '';
+  const googleClientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET ?? '';
+  const githubClientId = process.env.OAUTH_GITHUB_CLIENT_ID ?? '';
+  const githubClientSecret = process.env.OAUTH_GITHUB_CLIENT_SECRET ?? '';
+
+  const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
+  if (hasOAuthCredentials(googleClientId, googleClientSecret)) {
+    socialProviders.google = {
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
+    };
+  }
+  if (hasOAuthCredentials(githubClientId, githubClientSecret)) {
+    socialProviders.github = {
+      clientId: githubClientId,
+      clientSecret: githubClientSecret,
+    };
+  }
+
+  authInstance = betterAuth({
+    basePath: '/api/auth',
+    baseURL: process.env.BETTER_AUTH_URL,
+    secret: process.env.BETTER_AUTH_SECRET ?? 'replace-me-with-32-char-secret',
+    trustedOrigins: [process.env.BETTER_AUTH_URL].filter((value): value is string => Boolean(value)),
+    database: prismaAdapter(getPrismaClient(), {
+      provider: 'postgresql',
+    }),
+    socialProviders,
+    user: {
+      modelName: 'User',
+      fields: {
+        emailVerified: 'emailVerified',
+      },
+    },
+    session: {
+      modelName: 'AuthSession',
+    },
+    account: {
+      modelName: 'AuthAccount',
+      fields: {
+        accountId: 'providerAccountId',
+        providerId: 'provider',
+      },
+    },
+    verification: {
+      modelName: 'AuthVerification',
+    },
+  });
+
+  return authInstance;
+}

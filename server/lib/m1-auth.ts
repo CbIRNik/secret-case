@@ -1,10 +1,79 @@
 import { createError, getCookie } from 'h3';
 import type { H3Event } from 'h3';
+import { fromNodeHeaders } from 'better-auth/node';
 import { getPersistenceRepository } from './persistence';
 import type { User } from './m1-types';
+import { getBetterAuth } from './better-auth';
+import { getPrismaClient } from './persistence/prisma-client';
+import { Role } from '@prisma/client';
+
+async function ensureBetterAuthUserProfile(userId: string, event: H3Event) {
+  const prisma = getPrismaClient();
+  const config = useRuntimeConfig(event);
+
+  await prisma.userRole.upsert({
+    where: {
+      userId_role: {
+        userId,
+        role: Role.BUYER,
+      },
+    },
+    update: {},
+    create: {
+      userId,
+      role: Role.BUYER,
+    },
+  });
+
+  const wallet = await prisma.wallet.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+
+  if (wallet) {
+    return;
+  }
+
+  const startBonus = Number(config.mvp.walletStartBonusBerries);
+  await prisma.wallet.create({
+    data: {
+      userId,
+      balanceBerries: startBonus,
+      holdBerries: 0,
+      entries:
+        startBonus > 0
+          ? {
+              create: {
+                type: 'CREDIT',
+                reason: 'REGISTRATION_BONUS',
+                amountBerries: startBonus,
+                balanceAfter: startBonus,
+                holdAfter: 0,
+                externalRef: 'better-auth-registration',
+              },
+            }
+          : undefined,
+    },
+  });
+}
 
 export async function getCurrentUser(event: H3Event): Promise<User | null> {
   const repository = getPersistenceRepository(event);
+  const betterAuth = getBetterAuth();
+  if (betterAuth) {
+    const session = await betterAuth.api.getSession({
+      headers: fromNodeHeaders(event.node.req.headers),
+    });
+
+    const betterAuthUserId = session?.user?.id;
+    if (!betterAuthUserId) {
+      return null;
+    }
+
+    await ensureBetterAuthUserProfile(betterAuthUserId, event);
+    return repository.findUserById(betterAuthUserId);
+  }
+
   const token = getCookie(event, 'sb_session');
   if (!token) {
     return null;
