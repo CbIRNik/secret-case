@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
+
 defineProps<{
   code: string;
   redeeming: boolean;
@@ -14,25 +18,29 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="rounded border p-4 space-y-3">
-    <input
+  <Card>
+    <CardHeader>
+      <CardTitle>Redeem code</CardTitle>
+    </CardHeader>
+    <CardContent class="space-y-3">
+    <Input
       data-testid="gift-redeem-code"
       type="text"
       placeholder="Enter gift code"
-      class="w-full rounded border px-2 py-1"
       :value="code"
       @input="emit('update:code', ($event.target as HTMLInputElement).value)"
-    >
+    />
 
-    <button type="button" data-testid="gift-redeem-submit" class="rounded border px-3 py-2" :disabled="redeeming" @click="emit('submit')">
+    <Button type="button" data-testid="gift-redeem-submit" :disabled="redeeming" @click="emit('submit')">
       Redeem
-    </button>
+    </Button>
 
     <p v-if="errorText" class="text-sm text-red-600">{{ errorText }}</p>
 
-    <div v-if="redeemedCode" class="rounded bg-neutral-100 p-3 space-y-1">
+    <div v-if="redeemedCode" class="rounded-md border bg-muted/40 p-3 space-y-1">
       <p data-testid="gift-redeem-result-code">{{ redeemedCode }}</p>
       <p data-testid="gift-redeem-result-discount">{{ redeemedDiscount }} berries</p>
     </div>
-  </section>
+    </CardContent>
+  </Card>
 </template>
