@@ -1,5 +1,5 @@
 import { createError, getHeader, readBody } from 'h3';
-import { requireUser } from '~~/server/lib/m1-auth';
+import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { executeSpin, quoteSpin } from '~~/server/lib/m1-spin';
 import { consumeDiscounts, evaluateDiscount } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
@@ -13,7 +13,7 @@ interface SpinBody {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = await requireUser(event);
+  const user = await requireBuyerRole(event);
   const config = useRuntimeConfig(event);
   const idempotencyKey = getHeader(event, 'idempotency-key');
 

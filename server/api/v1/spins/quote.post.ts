@@ -1,5 +1,5 @@
 import { createError, readBody } from 'h3';
-import { requireUser } from '~~/server/lib/m1-auth';
+import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { quoteSpin } from '~~/server/lib/m1-spin';
 import { evaluateDiscount } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
@@ -13,7 +13,7 @@ interface QuoteBody {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = await requireUser(event);
+  const user = await requireBuyerRole(event);
   const config = useRuntimeConfig(event);
   const body = await readBody<QuoteBody>(event);
 

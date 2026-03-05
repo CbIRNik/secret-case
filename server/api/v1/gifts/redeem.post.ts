@@ -1,5 +1,5 @@
 import { createError, readBody } from 'h3';
-import { requireUser } from '~~/server/lib/m1-auth';
+import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { redeemGiftCode } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 
@@ -9,7 +9,7 @@ interface Body {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = await requireUser(event);
+  const user = await requireBuyerRole(event);
   const body = await readBody<Body>(event);
 
   if (!body.code) {

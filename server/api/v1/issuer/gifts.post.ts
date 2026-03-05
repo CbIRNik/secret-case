@@ -1,6 +1,6 @@
 import { createError, readBody } from 'h3';
 import { createGiftCode } from '~~/server/lib/m1-discounts';
-import { requireAnyRole } from '~~/server/lib/m1-auth';
+import { requireSellerRole } from '~~/server/lib/m1-auth';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 
 interface Body {
@@ -11,7 +11,7 @@ interface Body {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = await requireAnyRole(event, ['SELLER', 'ADMIN']);
+  const user = await requireSellerRole(event);
   const body = await readBody<Body>(event);
 
   if (!Number.isInteger(body.maxUses) || body.maxUses <= 0) {
