@@ -1,75 +1,57 @@
-# Nuxt Minimal Starter
+# secret-set
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+MVP for SpinBerry built on Nuxt. Current backend is exposed via `/api/v1/*` with a pluggable persistence layer:
+- `memory` (default, used by e2e)
+- `prisma` (scaffolded, switchable via env)
 
-## Setup
-
-Make sure to install dependencies:
-
+## Quick start
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
 bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
 bun run dev
 ```
 
-## Production
-
-Build the application for production:
-
+## E2E
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+bun run test:e2e:install
+bun run test:e2e
 ```
 
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
+## Persistence driver
+Default is in-memory:
+```env
+MVP_PERSISTENCE_DRIVER=memory
 ```
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+To run with Prisma + Postgres:
+1. Copy envs:
+```bash
+cp .env.example .env
+```
+2. Start Postgres:
+```bash
+docker compose up -d postgres
+```
+3. Generate client and apply migrations:
+```bash
+bun run prisma:generate
+bun run prisma:migrate:dev
+```
+4. Start app in prisma mode:
+```bash
+bun run dev:prisma
+```
+
+## Git rollback checkpoints
+Work is committed in small steps for easy rollback.
+- Show recent checkpoints:
+```bash
+git log --oneline -n 10
+```
+- Roll back to a checkpoint safely:
+```bash
+git checkout <commit>
+```
+- Return to current branch:
+```bash
+git checkout main
+```

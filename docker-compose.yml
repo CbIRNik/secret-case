@@ -1,0 +1,17 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: secret-set-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: secret_set
+    ports:
+      - '5432:5432'
+    volumes:
+      - secret_set_pg_data:/var/lib/postgresql/data
+
+volumes:
+  secret_set_pg_data:
