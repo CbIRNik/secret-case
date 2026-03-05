@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSessionStore, useSpinHistoryStore } from '~~/core/stores';
+import HistoryList from '~~/app/features/history/ui/HistoryList.vue';
 
 const sessionStore = useSessionStore();
 const historyStore = useSpinHistoryStore();
@@ -23,20 +24,6 @@ onMounted(async () => {
 <template>
   <main class="mx-auto max-w-3xl p-6 space-y-4">
     <h1 class="text-3xl font-semibold">Spin History</h1>
-
-    <section v-if="historyStore.rows.length" class="space-y-3">
-      <article
-        v-for="(row, index) in historyStore.rows"
-        :key="row.id"
-        :data-testid="`history-spin-row-${index}`"
-        class="rounded border p-3"
-      >
-        <p :data-testid="`history-spin-row-${index}-status`">{{ row.status }}</p>
-        <p :data-testid="`history-spin-row-${index}-winning-item`">{{ row.winningItem.title }}</p>
-        <p :data-testid="`history-spin-row-${index}-price`">{{ row.finalPriceBerries }} berries</p>
-      </article>
-    </section>
-
-    <p v-else>No spins yet</p>
+    <HistoryList :rows="historyStore.rows" />
   </main>
 </template>
