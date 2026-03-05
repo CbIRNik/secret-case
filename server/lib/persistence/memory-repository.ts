@@ -1,0 +1,36 @@
+import {
+  commitTopup,
+  createSession,
+  createTopup,
+  createUser,
+  findSession,
+  findTopup,
+  findUserByEmail,
+  findUserById,
+  getIdempotency,
+  getWallet,
+  listSpins,
+  listWalletEntries,
+  pushSpin,
+  pushWalletEntry,
+  saveIdempotency,
+} from '../m1-store';
+import type { PersistenceRepository } from './contract';
+
+export const memoryRepository: PersistenceRepository = {
+  createUser,
+  findUserById,
+  findUserByEmail,
+  createSession,
+  findSession,
+  getWallet,
+  listWalletEntries,
+  pushWalletEntry,
+  createTopup,
+  findTopup,
+  commitTopup,
+  getIdempotency,
+  saveIdempotency,
+  pushSpin,
+  listSpins,
+};

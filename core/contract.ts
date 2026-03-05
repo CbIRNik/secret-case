@@ -1,5 +1,3 @@
-
-
 export interface ICoreRegistry {
-  log: () => void
+    log: () => void;
 }

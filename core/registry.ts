@@ -1,6 +1,5 @@
 import { type ICoreRegistry } from "./contract";
 
-
 export const CoreRegistry: ICoreRegistry = {
-  log: () => console.log("something")
-}
+    log: () => console.log("log"),
+};
