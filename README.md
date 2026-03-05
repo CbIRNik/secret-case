@@ -57,6 +57,13 @@ bun run prisma:seed
 bun run dev:prisma
 ```
 
+## AB flags (mock)
+- Endpoint: `GET /api/v1/ab/flags?keys=flag_a,flag_b`
+- Current mock defaults:
+  - `spin_button_variant=primary`
+  - `spin_blink_enabled=true`
+  - `spin_animation_speed_ms=800`
+
 ## Docker run
 Build image:
 ```bash

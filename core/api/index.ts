@@ -72,6 +72,10 @@ export interface GiftCodeResponse {
   createdAt?: string;
 }
 
+export interface AbFlagsResponse {
+  flags: Record<string, unknown>;
+}
+
 interface SpinQuotePayload {
   productIds: string[];
   excludedProductIds?: string[];
@@ -128,6 +132,14 @@ export function createMvpApi(fetcher: FetchFn) {
         fetcher<GiftCodeResponse>('/api/v1/issuer/gifts', {
           method: 'POST',
           body: payload,
+        }),
+    },
+    ab: {
+      flags: (keys: string[]) =>
+        fetcher<AbFlagsResponse>('/api/v1/ab/flags', {
+          query: {
+            keys: keys.join(','),
+          },
         }),
     },
   };

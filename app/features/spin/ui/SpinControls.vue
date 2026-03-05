@@ -16,6 +16,7 @@ defineProps<{
     itemTitle: string;
     oddsN: number;
   } | null;
+  ctaVariant?: 'primary' | 'secondary';
 }>();
 
 const emit = defineEmits<{
@@ -55,7 +56,10 @@ const emit = defineEmits<{
     <button
       type="button"
       data-testid="spin-submit-button"
-      class="rounded border px-3 py-2"
+      :class="[
+        'rounded border px-3 py-2',
+        ctaVariant === 'secondary' ? 'bg-slate-100 border-slate-300' : 'bg-emerald-600 text-white border-emerald-700',
+      ]"
       :disabled="spinning"
       @click="emit('spin')"
     >

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { useSessionStore, useSpinComposerStore } from '~~/core/stores';
+import { useAbFlagsStore, useSessionStore, useSpinComposerStore } from '~~/core/stores';
 import SpinControls from '~~/app/features/spin/ui/SpinControls.vue';
 import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue';
 
 const sessionStore = useSessionStore();
 const spinStore = useSpinComposerStore();
+const abStore = useAbFlagsStore();
 
 const { data: session } = await useFetch<{ authenticated: boolean }>('/api/v1/auth/session');
 if (!session.value?.authenticated) {
@@ -12,6 +13,7 @@ if (!session.value?.authenticated) {
 }
 
 await sessionStore.refreshMe();
+await abStore.load(['spin_button_variant']);
 await spinStore.loadProducts();
 </script>
 
@@ -29,6 +31,7 @@ await spinStore.loadProducts();
       :error-text="spinStore.errorText"
       :quote="spinStore.quote"
       :spin-result="spinStore.spinResult"
+      :cta-variant="abStore.getStringFlag('spin_button_variant', 'primary') as 'primary' | 'secondary'"
       @quote="spinStore.fetchQuote"
       @spin="spinStore.submitSpin"
       @update:promo-code="spinStore.promoCode = $event"
