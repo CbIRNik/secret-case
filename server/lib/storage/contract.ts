@@ -1,0 +1,16 @@
+export interface UploadObjectInput {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}
+
+export interface UploadedObject {
+  key: string;
+  url: string;
+  contentType: string;
+  size: number;
+}
+
+export interface StorageAdapter {
+  uploadObject(input: UploadObjectInput): Promise<UploadedObject>;
+}

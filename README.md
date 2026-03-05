@@ -64,6 +64,17 @@ bun run dev:prisma
   - `spin_blink_enabled=true`
   - `spin_animation_speed_ms=800`
 
+## File storage (local + S3)
+- Upload endpoint (seller/admin): `POST /api/v1/files/upload`
+- Body: `{ "filename": string, "contentBase64": string, "contentType"?: string }`
+- Local mode returns public URL under: `/api/v1/files/<key>`
+- Env:
+  - `STORAGE_PROVIDER=local|s3`
+  - `STORAGE_LOCAL_DIR=.data/uploads`
+  - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+  - `S3_FORCE_PATH_STYLE=true|false`
+  - `S3_PUBLIC_BASE_URL` (optional public CDN/base URL)
+
 ## Docker run
 Build image:
 ```bash
