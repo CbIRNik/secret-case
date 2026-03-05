@@ -17,7 +17,16 @@ export function listCatalogProducts(): CatalogProduct[] {
   return products.filter((p) => p.status === 'ACTIVE');
 }
 
+export function listCatalogProductsRaw(): CatalogProduct[] {
+  return products.slice();
+}
+
 export function findCatalogProductsByIds(productIds: string[]): CatalogProduct[] {
   const idSet = new Set(productIds);
   return listCatalogProducts().filter((p) => idSet.has(p.id));
+}
+
+export function findCatalogProductsByIdsRaw(productIds: string[]): CatalogProduct[] {
+  const idSet = new Set(productIds);
+  return listCatalogProductsRaw().filter((p) => idSet.has(p.id));
 }

@@ -39,6 +39,7 @@ export interface SpinQuoteResponse {
   appliedPromoCode: string | null;
   appliedGiftCode: string | null;
   finalPriceBerries: number;
+  quoteToken: string;
 }
 
 export interface SpinExecuteResponse {
@@ -76,6 +77,7 @@ interface SpinQuotePayload {
   excludedProductIds?: string[];
   promoCode?: string;
   giftCode?: string;
+  quoteToken?: string;
 }
 
 type FetchFn = typeof $fetch;

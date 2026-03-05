@@ -132,6 +132,7 @@ export const useSpinComposerStore = defineStore('spinComposer', () => {
           productIds: selectedIds.value,
           promoCode: promoCode.value || undefined,
           giftCode: giftCode.value || undefined,
+          quoteToken: quote.value.quoteToken,
         },
         makeIdempotencyKey('spin'),
       );

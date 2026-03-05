@@ -1,7 +1,21 @@
 import { createError } from 'h3';
-import { findCatalogProductsByIds } from './m1-catalog';
+import { findCatalogProductsByIdsRaw } from './m1-catalog';
 import type { PersistenceRepository } from './persistence/contract';
 import type { CatalogProduct } from './m1-catalog';
+
+export type SpinConflictCode = 'PRODUCT_REMOVED' | 'PRODUCT_BLOCKED' | 'PRICE_CHANGED' | 'STOCK_UNAVAILABLE' | 'CONCURRENCY_CONFLICT';
+
+export class SpinConflictError extends Error {
+  code: SpinConflictCode;
+  details?: Record<string, unknown>;
+
+  constructor(code: SpinConflictCode, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'SpinConflictError';
+    this.code = code;
+    this.details = details;
+  }
+}
 
 export interface SpinQuote {
   items: CatalogProduct[];
@@ -12,6 +26,41 @@ export interface SpinQuote {
   finalPriceBerries: number;
   appliedPromoCode: string | null;
   appliedGiftCode: string | null;
+  quoteToken: string;
+}
+
+function buildQuoteToken(items: CatalogProduct[]) {
+  return items
+    .map((item) => `${item.id}:${item.priceMinor}:${item.status}`)
+    .sort()
+    .join('|');
+}
+
+function resolveSelectedProducts(productIds: string[], excludedProductIds: string[]) {
+  const requested = Array.from(new Set(productIds));
+  const excluded = new Set(excludedProductIds);
+  const rawSelected = findCatalogProductsByIdsRaw(requested);
+  const selectedMap = new Map(rawSelected.map((item) => [item.id, item]));
+  const missingIds = requested.filter((id) => !selectedMap.has(id));
+  if (missingIds.length > 0) {
+    throw new SpinConflictError('PRODUCT_REMOVED', 'Some products were removed from catalog', {
+      productIds: missingIds,
+    });
+  }
+
+  const blockedItems = rawSelected.filter((item) => item.status === 'BLOCKED');
+  if (blockedItems.length > 0) {
+    throw new SpinConflictError('PRODUCT_BLOCKED', 'Some products are blocked', {
+      productIds: blockedItems.map((item) => item.id),
+    });
+  }
+
+  const selected = rawSelected.filter((item) => !excluded.has(item.id));
+  if (selected.length === 0) {
+    throw createError({ statusCode: 422, statusMessage: 'No eligible products after filtering' });
+  }
+
+  return selected;
 }
 
 function computeQuoteInternal(
@@ -22,12 +71,7 @@ function computeQuoteInternal(
   appliedPromoCode: string | null = null,
   appliedGiftCode: string | null = null,
 ): SpinQuote {
-  const excluded = new Set(excludedProductIds);
-  const selected = findCatalogProductsByIds(productIds).filter((x) => !excluded.has(x.id));
-
-  if (selected.length === 0) {
-    throw createError({ statusCode: 422, statusMessage: 'No eligible products after filtering' });
-  }
+  const selected = resolveSelectedProducts(productIds, excludedProductIds);
 
   const avgPriceMinor = Math.round(selected.reduce((sum, p) => sum + p.priceMinor, 0) / selected.length);
   const avgBerries = Math.round(avgPriceMinor / 100);
@@ -41,6 +85,7 @@ function computeQuoteInternal(
     finalPriceBerries: Math.max(0, avgBerries + commissionBerries - discountBerries),
     appliedPromoCode,
     appliedGiftCode,
+    quoteToken: buildQuoteToken(selected),
   };
 }
 
@@ -79,6 +124,7 @@ export async function executeSpin(params: {
   commissionBerries: number;
   discountBerries?: number;
   idempotencyKey: string;
+  quoteToken?: string;
 }): Promise<{
   id: string;
   status: 'COMMITTED';
@@ -98,6 +144,13 @@ export async function executeSpin(params: {
     params.commissionBerries,
     params.discountBerries ?? 0,
   );
+
+  if (params.quoteToken && params.quoteToken !== quote.quoteToken) {
+    throw new SpinConflictError('PRICE_CHANGED', 'Product price or composition changed since quote', {
+      expectedQuoteToken: params.quoteToken,
+      actualQuoteToken: quote.quoteToken,
+    });
+  }
   const wallet = await params.repository.getWallet(params.userId);
 
   if (wallet.balanceBerries < quote.finalPriceBerries) {
