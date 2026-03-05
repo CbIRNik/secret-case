@@ -1,10 +1,10 @@
 # secret-set
 
-MVP for SpinBerry built on Nuxt. Current backend is exposed via `/api/v1/*` with a pluggable persistence layer:
-- `memory` (default, used by e2e)
-- `prisma` (scaffolded, switchable via env)
+MVP for SpinBerry built on Nuxt. Backend API is exposed via `/api/v1/*` with pluggable persistence:
+- `memory` (default for fast local/e2e)
+- `prisma` (Postgres)
 
-## Quick start
+## Local (without Docker)
 ```bash
 bun install
 bun run dev
@@ -16,13 +16,7 @@ bun run test:e2e:install
 bun run test:e2e
 ```
 
-## Persistence driver
-Default is in-memory:
-```env
-MVP_PERSISTENCE_DRIVER=memory
-```
-
-To run with Prisma + Postgres:
+## Prisma + Postgres (local)
 1. Copy envs:
 ```bash
 cp .env.example .env
@@ -41,17 +35,52 @@ bun run prisma:migrate:dev
 bun run dev:prisma
 ```
 
+## Docker run
+Build image:
+```bash
+docker build -t secret-set:dev --target dev .
+```
+Run container (app only):
+```bash
+docker run --rm -p 3000:3000 --env-file .env secret-set:dev
+```
+
+## Docker Compose (app + postgres)
+Start stack:
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+Logs:
+```bash
+docker compose logs -f app
+```
+Stop:
+```bash
+docker compose down
+```
+
+Prod profile:
+```bash
+docker compose --profile prod up --build -d app-prod postgres
+```
+
+## NPM scripts
+- `bun run docker:up`
+- `bun run docker:down`
+- `bun run docker:logs`
+
 ## Git rollback checkpoints
 Work is committed in small steps for easy rollback.
-- Show recent checkpoints:
+- Show checkpoints:
 ```bash
 git log --oneline -n 10
 ```
-- Roll back to a checkpoint safely:
+- Roll back safely:
 ```bash
 git checkout <commit>
 ```
-- Return to current branch:
+- Return to branch:
 ```bash
 git checkout main
 ```
