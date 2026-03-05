@@ -43,6 +43,21 @@ test.describe('MVP spin flow (TDD)', () => {
     await expect(page.getByTestId('spin-quote-final-price')).toBeVisible();
   });
 
+  test('buyer can apply promo code in quote', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('auth-login-google').click();
+    await page.waitForURL('**/');
+    await page.goto('/spin/compose');
+
+    await page.getByTestId('product-card-0-add-to-spin').click();
+    await page.getByTestId('product-card-1-add-to-spin').click();
+    await page.getByTestId('promo-code-input').fill('WELCOME10');
+    await page.getByTestId('spin-quote-button').click();
+
+    await expect(page.getByTestId('spin-quote-discount')).toContainText('Discount:');
+    await expect(page.getByTestId('spin-quote-discount')).not.toHaveText('Discount: 0 berries');
+  });
+
   test('buyer can spin and receive deterministic server result', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('auth-login-google').click();

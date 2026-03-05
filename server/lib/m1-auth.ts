@@ -26,3 +26,14 @@ export async function requireUser(event: H3Event): Promise<User> {
 
   return user;
 }
+
+export async function requireAnyRole(event: H3Event, allowed: User['roles']): Promise<User> {
+  const user = await requireUser(event);
+  const hasRole = user.roles.some((role) => allowed.includes(role));
+
+  if (!hasRole) {
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
+  }
+
+  return user;
+}

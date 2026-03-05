@@ -1,14 +1,17 @@
 import { createError, readBody } from 'h3';
 import { requireUser } from '~~/server/lib/m1-auth';
 import { quoteSpin } from '~~/server/lib/m1-spin';
+import { evaluateDiscount } from '~~/server/lib/m1-discounts';
 
 interface QuoteBody {
   productIds: string[];
   excludedProductIds?: string[];
+  promoCode?: string;
+  giftCode?: string;
 }
 
 export default defineEventHandler(async (event) => {
-  await requireUser(event);
+  const user = await requireUser(event);
   const config = useRuntimeConfig(event);
   const body = await readBody<QuoteBody>(event);
 
@@ -16,9 +19,25 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'productIds must be non-empty array' });
   }
 
+  const baseQuote = quoteSpin({
+    productIds: body.productIds,
+    excludedProductIds: body.excludedProductIds ?? [],
+    commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
+  });
+
+  const discount = evaluateDiscount({
+    userId: user.id,
+    baseBerries: baseQuote.finalPriceBerries,
+    promoCode: body.promoCode,
+    giftCode: body.giftCode,
+  });
+
   return quoteSpin({
     productIds: body.productIds,
     excludedProductIds: body.excludedProductIds ?? [],
     commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
+    discountBerries: discount.discountBerries,
+    appliedPromoCode: discount.appliedPromoCode,
+    appliedGiftCode: discount.appliedGiftCode,
   });
 });

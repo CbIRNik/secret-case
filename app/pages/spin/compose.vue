@@ -8,6 +8,9 @@ interface Product {
 interface QuoteResponse {
   items: Product[];
   oddsN: number;
+  discountBerries: number;
+  appliedPromoCode: string | null;
+  appliedGiftCode: string | null;
   finalPriceBerries: number;
 }
 
@@ -15,6 +18,8 @@ const products = ref<Product[]>([]);
 const selectedIds = ref<string[]>([]);
 const quote = ref<QuoteResponse | null>(null);
 const errorText = ref<string | null>(null);
+const promoCode = ref('');
+const giftCode = ref('');
 const spinning = ref(false);
 const spinResult = ref<{
   itemTitle: string;
@@ -44,7 +49,11 @@ async function fetchQuote() {
   try {
     quote.value = await $fetch<QuoteResponse>('/api/v1/spins/quote', {
       method: 'POST',
-      body: { productIds: selectedIds.value },
+      body: {
+        productIds: selectedIds.value,
+        promoCode: promoCode.value || undefined,
+        giftCode: giftCode.value || undefined,
+      },
     });
   } catch (error) {
     errorText.value = (error as Error).message;
@@ -74,6 +83,8 @@ async function submitSpin() {
       },
       body: {
         productIds: selectedIds.value,
+        promoCode: promoCode.value || undefined,
+        giftCode: giftCode.value || undefined,
       },
     });
 
@@ -110,6 +121,22 @@ async function submitSpin() {
 
     <section class="rounded border p-4 space-y-3">
       <p data-testid="selected-count">Selected: {{ selectedIds.length }}</p>
+      <div class="flex gap-2">
+        <input
+          v-model="promoCode"
+          data-testid="promo-code-input"
+          type="text"
+          placeholder="Promo code"
+          class="rounded border px-2 py-1"
+        >
+        <input
+          v-model="giftCode"
+          data-testid="gift-code-input"
+          type="text"
+          placeholder="Gift code"
+          class="rounded border px-2 py-1"
+        >
+      </div>
       <button type="button" data-testid="spin-quote-button" class="rounded border px-3 py-2" @click="fetchQuote">
         Get quote
       </button>
@@ -127,6 +154,9 @@ async function submitSpin() {
 
       <div v-if="quote" class="space-y-1">
         <p data-testid="spin-quote-odds">1/{{ quote.oddsN }}</p>
+        <p data-testid="spin-quote-discount">Discount: {{ quote.discountBerries }} berries</p>
+        <p v-if="quote.appliedPromoCode">Promo: {{ quote.appliedPromoCode }}</p>
+        <p v-if="quote.appliedGiftCode">Gift: {{ quote.appliedGiftCode }}</p>
         <p data-testid="spin-quote-final-price">{{ quote.finalPriceBerries }} berries</p>
       </div>
       <p v-if="spinning" data-testid="spin-animation" class="text-sm">Spinning...</p>

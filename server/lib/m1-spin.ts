@@ -8,10 +8,20 @@ export interface SpinQuote {
   oddsN: number;
   avgPriceMinor: number;
   commissionBerries: number;
+  discountBerries: number;
   finalPriceBerries: number;
+  appliedPromoCode: string | null;
+  appliedGiftCode: string | null;
 }
 
-function computeQuoteInternal(productIds: string[], excludedProductIds: string[], commissionBerries: number): SpinQuote {
+function computeQuoteInternal(
+  productIds: string[],
+  excludedProductIds: string[],
+  commissionBerries: number,
+  discountBerries = 0,
+  appliedPromoCode: string | null = null,
+  appliedGiftCode: string | null = null,
+): SpinQuote {
   const excluded = new Set(excludedProductIds);
   const selected = findCatalogProductsByIds(productIds).filter((x) => !excluded.has(x.id));
 
@@ -27,7 +37,10 @@ function computeQuoteInternal(productIds: string[], excludedProductIds: string[]
     oddsN: selected.length,
     avgPriceMinor,
     commissionBerries,
-    finalPriceBerries: avgBerries + commissionBerries,
+    discountBerries,
+    finalPriceBerries: Math.max(0, avgBerries + commissionBerries - discountBerries),
+    appliedPromoCode,
+    appliedGiftCode,
   };
 }
 
@@ -35,8 +48,18 @@ export function quoteSpin(params: {
   productIds: string[];
   excludedProductIds?: string[];
   commissionBerries: number;
+  discountBerries?: number;
+  appliedPromoCode?: string | null;
+  appliedGiftCode?: string | null;
 }): SpinQuote {
-  return computeQuoteInternal(params.productIds, params.excludedProductIds ?? [], params.commissionBerries);
+  return computeQuoteInternal(
+    params.productIds,
+    params.excludedProductIds ?? [],
+    params.commissionBerries,
+    params.discountBerries ?? 0,
+    params.appliedPromoCode ?? null,
+    params.appliedGiftCode ?? null,
+  );
 }
 
 function selectWinner(items: CatalogProduct[], seed: string): CatalogProduct {
@@ -54,6 +77,7 @@ export async function executeSpin(params: {
   productIds: string[];
   excludedProductIds?: string[];
   commissionBerries: number;
+  discountBerries?: number;
   idempotencyKey: string;
 }): Promise<{
   id: string;
@@ -63,7 +87,12 @@ export async function executeSpin(params: {
   winningItem: CatalogProduct;
   createdAt: string;
 }> {
-  const quote = computeQuoteInternal(params.productIds, params.excludedProductIds ?? [], params.commissionBerries);
+  const quote = computeQuoteInternal(
+    params.productIds,
+    params.excludedProductIds ?? [],
+    params.commissionBerries,
+    params.discountBerries ?? 0,
+  );
   const wallet = await params.repository.getWallet(params.userId);
 
   if (wallet.balanceBerries < quote.finalPriceBerries) {

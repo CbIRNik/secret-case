@@ -1,11 +1,14 @@
 import { createError, getHeader, readBody } from 'h3';
 import { requireUser } from '~~/server/lib/m1-auth';
-import { executeSpin } from '~~/server/lib/m1-spin';
+import { executeSpin, quoteSpin } from '~~/server/lib/m1-spin';
+import { consumeDiscounts, evaluateDiscount } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 
 interface SpinBody {
   productIds: string[];
   excludedProductIds?: string[];
+  promoCode?: string;
+  giftCode?: string;
 }
 
 export default defineEventHandler(async (event) => {
@@ -29,17 +32,38 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'productIds must be non-empty array' });
   }
 
+  const baseQuote = quoteSpin({
+    productIds: body.productIds,
+    excludedProductIds: body.excludedProductIds ?? [],
+    commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
+  });
+
+  const discount = evaluateDiscount({
+    userId: user.id,
+    baseBerries: baseQuote.finalPriceBerries,
+    promoCode: body.promoCode,
+    giftCode: body.giftCode,
+  });
+
   const spin = await executeSpin({
     repository,
     userId: user.id,
     productIds: body.productIds,
     excludedProductIds: body.excludedProductIds ?? [],
     commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
+    discountBerries: discount.discountBerries,
     idempotencyKey,
+  });
+
+  consumeDiscounts({
+    userId: user.id,
+    promoCode: body.promoCode,
+    giftCode: body.giftCode,
   });
 
   const response = {
     spin,
+    discount,
     animation: {
       status: 'done',
       durationMs: 800,
