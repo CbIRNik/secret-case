@@ -3,17 +3,8 @@ import type { PersistenceRepository } from './persistence/contract';
 
 export type PromoType = 'PERCENT' | 'FIXED_BERRIES';
 
-const defaultPromos = {
-  WELCOME10: { code: 'WELCOME10', type: 'PERCENT' as const, value: 10, active: true, usesCount: 0 },
-  BERRY30: { code: 'BERRY30', type: 'FIXED_BERRIES' as const, value: 30, active: true, usesCount: 0 },
-};
-
 function normalizeCode(code: string) {
   return code.trim().toUpperCase();
-}
-
-function getDefaultPromo(code: string) {
-  return defaultPromos[code as keyof typeof defaultPromos] ?? null;
 }
 
 function computePromoDiscount(baseBerries: number, promo?: { type: PromoType; value: number; active: boolean }) {
@@ -65,7 +56,7 @@ export async function evaluateDiscount(params: {
 }) {
   const promoCode = params.promoCode ? normalizeCode(params.promoCode) : undefined;
   const giftCode = params.giftCode ? normalizeCode(params.giftCode) : undefined;
-  const promo = promoCode ? (await params.repository.findPromoByCode(promoCode)) ?? getDefaultPromo(promoCode) : null;
+  const promo = promoCode ? await params.repository.findPromoByCode(promoCode) : null;
   const gift = giftCode ? await params.repository.findGiftByCode(giftCode) : null;
 
   if (promoCode && !promo) {
@@ -101,12 +92,9 @@ export async function consumeDiscounts(params: {
 }) {
   if (params.promoCode) {
     const code = normalizeCode(params.promoCode);
-    const promo = (await params.repository.findPromoByCode(code)) ?? getDefaultPromo(code);
+    const promo = await params.repository.findPromoByCode(code);
     if (promo && promo.active) {
-      const persistedPromo = await params.repository.findPromoByCode(code);
-      if (persistedPromo) {
-        await params.repository.incrementPromoUses(code);
-      }
+      await params.repository.incrementPromoUses(code);
     }
   }
 
@@ -128,8 +116,7 @@ export async function validatePromoCode(params: {
   code: string;
   baseBerries: number;
 }) {
-  const normalizedCode = normalizeCode(params.code);
-  const promo = (await params.repository.findPromoByCode(normalizedCode)) ?? getDefaultPromo(normalizedCode);
+  const promo = await params.repository.findPromoByCode(normalizeCode(params.code));
   if (!promo || !promo.active) {
     throw createError({ statusCode: 422, statusMessage: 'Promo code is invalid' });
   }

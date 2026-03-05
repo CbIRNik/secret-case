@@ -29,6 +29,7 @@ docker compose up -d postgres
 ```bash
 bun run prisma:generate
 bun run prisma:migrate:dev
+bun run prisma:seed
 ```
 4. Start app in prisma mode:
 ```bash
