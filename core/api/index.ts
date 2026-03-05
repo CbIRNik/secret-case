@@ -28,8 +28,14 @@ export interface TopupCreateResponse {
 
 export interface ProductDto {
   id: string;
+  sellerId?: string;
   title: string;
   priceMinor: number;
+  currency?: 'RUB';
+  status?: 'ACTIVE' | 'BLOCKED';
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface SpinQuoteResponse {
@@ -107,6 +113,25 @@ export function createMvpApi(fetcher: FetchFn) {
     },
     catalog: {
       products: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/products'),
+      sellerProducts: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/seller/products'),
+      createProduct: (payload: { title: string; priceMinor: number; currency?: 'RUB' }) =>
+        fetcher<{ item: ProductDto }>('/api/v1/catalog/products', {
+          method: 'POST',
+          body: payload,
+        }),
+      updateProduct: (id: string, payload: { title?: string; priceMinor?: number }) =>
+        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}`, {
+          method: 'PATCH',
+          body: payload,
+        }),
+      blockProduct: (id: string) =>
+        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}/block`, {
+          method: 'POST',
+        }),
+      unblockProduct: (id: string) =>
+        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}/unblock`, {
+          method: 'POST',
+        }),
     },
     spins: {
       quote: (payload: SpinQuotePayload) =>

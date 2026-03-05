@@ -114,3 +114,7 @@ export async function requireBuyerRole(event: H3Event): Promise<User> {
 export async function requireSellerRole(event: H3Event): Promise<User> {
   return requireAnyRole(event, ['SELLER', 'ADMIN']);
 }
+
+export async function requireModeratorRole(event: H3Event): Promise<User> {
+  return requireAnyRole(event, ['MODERATOR', 'ADMIN']);
+}
