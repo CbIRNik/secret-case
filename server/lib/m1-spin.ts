@@ -84,7 +84,12 @@ export async function executeSpin(params: {
   status: 'COMMITTED';
   oddsN: number;
   finalPriceBerries: number;
-  winningItem: CatalogProduct;
+  winningItem: {
+    id: string;
+    title: string;
+    priceMinor: number;
+    currency: 'RUB';
+  };
   createdAt: string;
 }> {
   const quote = computeQuoteInternal(

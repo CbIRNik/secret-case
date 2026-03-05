@@ -1,0 +1,171 @@
+import { defineStore } from 'pinia';
+import { createMvpApi, type ProductDto, type SpinHistoryRowDto, type SpinQuoteResponse, type UserDto, type WalletDto } from '~~/core/api';
+
+const makeIdempotencyKey = (prefix: string) => `${prefix}_${Date.now()}_${Math.floor(Math.random() * 100_000)}`;
+
+export const useSessionStore = defineStore('session', () => {
+  const api = createMvpApi($fetch);
+
+  const user = ref<UserDto | null>(null);
+  const wallet = ref<WalletDto | null>(null);
+  const authError = ref<string | null>(null);
+  const topupState = ref<'idle' | 'creating' | 'confirming' | 'done'>('idle');
+
+  const isAuthenticated = computed(() => Boolean(user.value));
+
+  async function refreshMe() {
+    try {
+      const response = await api.auth.me();
+      user.value = response.user;
+      wallet.value = response.wallet;
+      authError.value = null;
+      return true;
+    } catch {
+      user.value = null;
+      wallet.value = null;
+      authError.value = 'Not authenticated';
+      return false;
+    }
+  }
+
+  async function ensureAuthenticated() {
+    const session = await api.auth.session();
+    if (!session.authenticated) {
+      user.value = null;
+      wallet.value = null;
+      return false;
+    }
+
+    return refreshMe();
+  }
+
+  async function mockTopup(amountMoneyMinor: number) {
+    if (!wallet.value) {
+      throw new Error('User is not authenticated');
+    }
+
+    topupState.value = 'creating';
+    const idempotencyKey = makeIdempotencyKey('topup');
+    const topup = await api.wallet.createTopup({ amountMoneyMinor, currency: 'RUB' }, idempotencyKey);
+
+    topupState.value = 'confirming';
+    await api.wallet.confirmTopup(topup.topup.id, `${idempotencyKey}_confirm`);
+    topupState.value = 'done';
+    await refreshMe();
+  }
+
+  return {
+    user,
+    wallet,
+    authError,
+    topupState,
+    isAuthenticated,
+    refreshMe,
+    ensureAuthenticated,
+    mockTopup,
+  };
+});
+
+export const useSpinComposerStore = defineStore('spinComposer', () => {
+  const api = createMvpApi($fetch);
+
+  const products = ref<ProductDto[]>([]);
+  const selectedIds = ref<string[]>([]);
+  const promoCode = ref('');
+  const giftCode = ref('');
+  const quote = ref<SpinQuoteResponse | null>(null);
+  const spinning = ref(false);
+  const errorText = ref<string | null>(null);
+  const spinResult = ref<{ itemTitle: string; oddsN: number } | null>(null);
+
+  const selectedCount = computed(() => selectedIds.value.length);
+
+  async function loadProducts() {
+    const response = await api.catalog.products();
+    products.value = response.items;
+  }
+
+  function addToSpin(productId: string) {
+    if (selectedIds.value.includes(productId)) {
+      return;
+    }
+    selectedIds.value.push(productId);
+  }
+
+  async function fetchQuote() {
+    errorText.value = null;
+    spinResult.value = null;
+    quote.value = null;
+
+    try {
+      quote.value = await api.spins.quote({
+        productIds: selectedIds.value,
+        promoCode: promoCode.value || undefined,
+        giftCode: giftCode.value || undefined,
+      });
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    }
+  }
+
+  async function submitSpin() {
+    errorText.value = null;
+    spinResult.value = null;
+
+    if (!quote.value) {
+      errorText.value = 'Quote is required before spin';
+      return;
+    }
+
+    spinning.value = true;
+    try {
+      const response = await api.spins.execute(
+        {
+          productIds: selectedIds.value,
+          promoCode: promoCode.value || undefined,
+          giftCode: giftCode.value || undefined,
+        },
+        makeIdempotencyKey('spin'),
+      );
+      spinResult.value = {
+        itemTitle: response.spin.winningItem.title,
+        oddsN: response.spin.oddsN,
+      };
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      spinning.value = false;
+    }
+  }
+
+  return {
+    products,
+    selectedIds,
+    promoCode,
+    giftCode,
+    quote,
+    spinning,
+    errorText,
+    spinResult,
+    selectedCount,
+    loadProducts,
+    addToSpin,
+    fetchQuote,
+    submitSpin,
+  };
+});
+
+export const useSpinHistoryStore = defineStore('spinHistory', () => {
+  const api = createMvpApi($fetch);
+  const rows = ref<SpinHistoryRowDto[]>([]);
+
+  async function refresh() {
+    const response = await api.spins.history();
+    rows.value = response.items;
+  }
+
+  return {
+    rows,
+    refresh,
+  };
+});

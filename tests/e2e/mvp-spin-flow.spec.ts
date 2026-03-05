@@ -19,7 +19,7 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByRole('spinbutton').fill('1000');
     await page.getByTestId('wallet-topup').click();
     await expect(page.getByTestId('wallet-topup-state')).toHaveText('Topup state: done');
-
+    await expect(page.getByTestId('profile-wallet-balance-value')).not.toHaveText(String(before));
     const after = Number(await page.getByTestId('profile-wallet-balance-value').innerText());
     expect(after).toBeGreaterThan(before);
   });
@@ -48,9 +48,13 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByTestId('auth-login-google').click();
     await page.waitForURL('**/');
     await page.goto('/spin/compose');
+    await expect(page.getByTestId('selected-count')).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
     await page.getByTestId('product-card-0-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 1');
     await page.getByTestId('product-card-1-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 2');
     await page.getByTestId('promo-code-input').fill('WELCOME10');
     await page.getByTestId('spin-quote-button').click();
 
@@ -63,9 +67,13 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByTestId('auth-login-google').click();
     await page.waitForURL('**/');
     await page.goto('/spin/compose');
+    await expect(page.getByTestId('selected-count')).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
     await page.getByTestId('product-card-0-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 1');
     await page.getByTestId('product-card-1-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 2');
     await page.getByTestId('spin-quote-button').click();
     await expect(page.getByTestId('spin-quote-final-price')).toBeVisible();
 
@@ -80,8 +88,12 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByTestId('auth-login-google').click();
     await page.waitForURL('**/');
     await page.goto('/spin/compose');
+    await expect(page.getByTestId('selected-count')).toBeVisible();
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('product-card-0-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 1');
     await page.getByTestId('product-card-1-add-to-spin').click();
+    await expect(page.getByTestId('selected-count')).toHaveText('Selected: 2');
     await page.getByTestId('spin-quote-button').click();
     await expect(page.getByTestId('spin-quote-final-price')).toBeVisible();
     await page.getByTestId('spin-submit-button').click();

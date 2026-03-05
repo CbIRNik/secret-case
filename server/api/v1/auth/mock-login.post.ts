@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     ? `${provider}-${Date.now()}-${Math.floor(Math.random() * 10_000)}@example.local`
     : `${provider}-buyer@example.local`);
   const name = body.name ?? 'Buyer';
-  const roles = body.roles && body.roles.length ? body.roles : ['BUYER'];
+  const roles: Role[] = body.roles && body.roles.length ? body.roles : ['BUYER'];
 
   let user = fresh ? null : await repository.findUserByEmail(email);
   if (!user) {

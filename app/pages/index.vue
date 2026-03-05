@@ -1,69 +1,21 @@
 <script setup lang="ts">
-interface MeResponse {
-  user: {
-    id: string;
-    email: string;
-    name: string;
-    roles: string[];
-  };
-  wallet: {
-    balanceBerries: number;
-    holdBerries: number;
-  };
-}
+import { useSessionStore } from '~~/core/stores';
 
 const core = useNuxtApp().$core;
 core.log();
 
-const me = ref<MeResponse | null>(null);
-const authError = ref<string | null>(null);
+const sessionStore = useSessionStore();
 
 const amount = ref(10000);
-const topupState = ref<string>('idle');
-
-async function refreshMe() {
-  try {
-    me.value = await $fetch<MeResponse>('/api/v1/me');
-    authError.value = null;
-  } catch {
-    me.value = null;
-    authError.value = 'Not authenticated';
-  }
-}
 
 async function mockTopup() {
-  if (!me.value) {
+  if (!sessionStore.wallet) {
     return;
   }
-
-  topupState.value = 'creating';
-
-  const idempotencyKey = `idem_${Date.now()}`;
-  const topup = await $fetch<{ topup: { id: string } }>('/api/v1/wallet/topups', {
-    method: 'POST',
-    headers: {
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: {
-      amountMoneyMinor: amount.value,
-      currency: 'RUB',
-    },
-  });
-
-  topupState.value = 'confirming';
-
-  await $fetch(`/api/v1/wallet/topups/${topup.topup.id}/confirm`, {
-    method: 'POST',
-    headers: {
-      'Idempotency-Key': `${idempotencyKey}_confirm`,
-    },
-  });
-
-  topupState.value = 'done';
-  await refreshMe();
+  await sessionStore.mockTopup(amount.value);
 }
 
-await refreshMe();
+await sessionStore.refreshMe();
 </script>
 
 <template>
@@ -88,17 +40,17 @@ await refreshMe();
           Login with GitHub
         </a>
       </div>
-      <p v-if="authError" class="text-sm text-red-600">{{ authError }}</p>
+      <p v-if="sessionStore.authError" class="text-sm text-red-600">{{ sessionStore.authError }}</p>
     </section>
 
-    <section v-if="me" class="rounded-lg border p-4 space-y-3">
+    <section v-if="sessionStore.user && sessionStore.wallet" class="rounded-lg border p-4 space-y-3">
       <h2 class="text-xl font-medium">Profile</h2>
-      <p data-testid="profile-user-id" class="text-sm">User: {{ me.user.id }}</p>
-      <p class="text-sm">Roles: {{ me.user.roles.join(', ') }}</p>
+      <p data-testid="profile-user-id" class="text-sm">User: {{ sessionStore.user.id }}</p>
+      <p class="text-sm">Roles: {{ sessionStore.user.roles.join(', ') }}</p>
 
       <div data-testid="profile-wallet-balance" class="rounded bg-neutral-100 p-3">
         Balance:
-        <span data-testid="profile-wallet-balance-value">{{ me.wallet.balanceBerries }}</span>
+        <span data-testid="profile-wallet-balance-value">{{ sessionStore.wallet.balanceBerries }}</span>
         berries
       </div>
 
@@ -114,7 +66,7 @@ await refreshMe();
         </button>
       </div>
 
-      <p data-testid="wallet-topup-state" class="text-sm">Topup state: {{ topupState }}</p>
+      <p data-testid="wallet-topup-state" class="text-sm">Topup state: {{ sessionStore.topupState }}</p>
       <div class="flex gap-2">
         <a href="/spin/compose" class="rounded border px-3 py-2">Go to compose</a>
         <a href="/profile/history" class="rounded border px-3 py-2">Go to history</a>
