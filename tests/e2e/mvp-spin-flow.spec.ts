@@ -52,6 +52,7 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByTestId('product-card-0-add-to-spin').click();
     await page.getByTestId('product-card-1-add-to-spin').click();
     await page.getByTestId('spin-quote-button').click();
+    await expect(page.getByTestId('spin-quote-final-price')).toBeVisible();
 
     await page.getByTestId('spin-submit-button').click();
 
@@ -67,6 +68,7 @@ test.describe('MVP spin flow (TDD)', () => {
     await page.getByTestId('product-card-0-add-to-spin').click();
     await page.getByTestId('product-card-1-add-to-spin').click();
     await page.getByTestId('spin-quote-button').click();
+    await expect(page.getByTestId('spin-quote-final-price')).toBeVisible();
     await page.getByTestId('spin-submit-button').click();
 
     await page.goto('/profile/history');

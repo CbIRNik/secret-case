@@ -7,6 +7,7 @@ interface LoginBody {
   email?: string;
   name?: string;
   roles?: Role[];
+  fresh?: boolean;
 }
 
 export default defineEventHandler(async (event) => {
@@ -15,11 +16,14 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<LoginBody>(event);
 
   const provider = body.provider ?? 'google';
-  const email = body.email ?? `${provider}-buyer@example.local`;
+  const fresh = body.fresh ?? true;
+  const email = body.email ?? (fresh
+    ? `${provider}-${Date.now()}-${Math.floor(Math.random() * 10_000)}@example.local`
+    : `${provider}-buyer@example.local`);
   const name = body.name ?? 'Buyer';
   const roles = body.roles && body.roles.length ? body.roles : ['BUYER'];
 
-  let user = await repository.findUserByEmail(email);
+  let user = fresh ? null : await repository.findUserByEmail(email);
   if (!user) {
     user = await repository.createUser({
       email,

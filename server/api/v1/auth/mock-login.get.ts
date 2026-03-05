@@ -7,10 +7,11 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event);
 
   const provider = typeof query.provider === 'string' ? query.provider : 'google';
-  const email = `${provider}-buyer@example.local`;
+  const fresh = typeof query.fresh === 'string' ? query.fresh !== '0' : true;
+  const email = fresh ? `${provider}-${Date.now()}-${Math.floor(Math.random() * 10_000)}@example.local` : `${provider}-buyer@example.local`;
   const name = 'Buyer';
 
-  let user = await repository.findUserByEmail(email);
+  let user = fresh ? null : await repository.findUserByEmail(email);
   if (!user) {
     user = await repository.createUser({
       email,

@@ -218,7 +218,7 @@ export const prismaRepository: PersistenceRepository = {
   findUserById: (userId: string) => {
     const prisma = getPrismaClient();
     return prisma.user
-      .findUnique({
+      .findFirst({
         where: { id: userId, deletedAt: null },
         include: {
           roles: { select: { role: true } },
@@ -423,7 +423,22 @@ export const prismaRepository: PersistenceRepository = {
       const item = await tx.spinItem.create({
         data: {
           spinId: spin.id,
-          productId: input.winningItem.id,
+          product: {
+            connectOrCreate: {
+              where: { id: input.winningItem.id },
+              create: {
+                id: input.winningItem.id,
+                source: 'LOCAL',
+                sellerId: input.userId,
+                title: input.winningItem.title,
+                priceMinor: input.winningItem.priceMinor,
+                currency: 'RUB',
+                stock: 1,
+                status: 'ACTIVE',
+                version: 1,
+              },
+            },
+          },
           productVersion: 1,
           titleSnapshot: input.winningItem.title,
           priceSnapshotMinor: input.winningItem.priceMinor,
