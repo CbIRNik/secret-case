@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Input } from '~/components/ui/input';
+
 defineProps<{
   user: {
     id: string;
@@ -21,7 +25,9 @@ const emit = defineEmits<{
   <section class="space-y-3">
     <h2 class="text-lg font-semibold">Профиль</h2>
     <p data-testid="profile-user-id" class="text-sm text-neutral-600">User: {{ user.id }}</p>
-    <p class="text-sm text-neutral-600">Roles: {{ user.roles.join(', ') }}</p>
+    <div class="flex flex-wrap gap-2">
+      <Badge v-for="role in user.roles" :key="role" variant="secondary">{{ role }}</Badge>
+    </div>
 
     <div data-testid="profile-wallet-balance" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
       Balance:
@@ -30,25 +36,25 @@ const emit = defineEmits<{
     </div>
 
     <div class="flex items-center gap-2">
-      <input
+      <Input
         type="number"
         min="1"
-        class="w-40 rounded-lg border border-neutral-300 bg-white px-2 py-1"
+        class="w-40"
         :value="amount"
         @input="emit('update:amount', Number(($event.target as HTMLInputElement).value))"
-      >
-      <button data-testid="wallet-topup" class="rounded-lg bg-emerald-600 px-3 py-2 text-white hover:bg-emerald-700" @click="emit('topup')">
+      />
+      <Button data-testid="wallet-topup" @click="emit('topup')">
         Mock topup
-      </button>
+      </Button>
     </div>
 
     <p data-testid="wallet-topup-state" class="text-sm text-neutral-600">Topup state: {{ topupState }}</p>
 
     <div class="flex flex-wrap gap-2">
-      <a href="/spin/compose" class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm hover:bg-neutral-50">Go to compose</a>
-      <a href="/profile/history" class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm hover:bg-neutral-50">Go to history</a>
-      <a href="/issuer/gifts" class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm hover:bg-neutral-50">Issue gifts</a>
-      <a href="/gifts/redeem" class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm hover:bg-neutral-50">Redeem gift</a>
+      <Button as-child variant="outline" size="sm"><a href="/spin/compose">Go to compose</a></Button>
+      <Button as-child variant="outline" size="sm"><a href="/profile/history">Go to history</a></Button>
+      <Button as-child variant="outline" size="sm"><a href="/issuer/gifts">Issue gifts</a></Button>
+      <Button as-child variant="outline" size="sm"><a href="/gifts/redeem">Redeem gift</a></Button>
     </div>
   </section>
 </template>

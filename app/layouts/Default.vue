@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useSessionStore } from '~~/core/stores';
-
-const sessionStore = useSessionStore();
+const core = useCore();
+const sessionStore = core.stores.session();
 
 onMounted(async () => {
   await sessionStore.refreshMe();

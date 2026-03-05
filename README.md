@@ -121,6 +121,19 @@ docker compose --profile prod up --build -d app-prod postgres
 - `bun run docker:up`
 - `bun run docker:down`
 - `bun run docker:logs`
+- `bun run lint`
+
+## UI workflow (shadcn-vue)
+- Add UI components only via CLI:
+  - `bunx --bun shadcn-vue@latest add <component>`
+- Current source of truth for UI kit:
+  - `app/components/ui/*`
+- Do not keep duplicated uikit folders.
+
+## Core architecture guard
+- `app/*` must not import `core/*` directly.
+- Allowed integration boundary: Nuxt plugin + registry (`core/registry`).
+- Enforced by ESLint rule `no-restricted-imports` in `eslint.config.mjs`.
 
 ## Git rollback checkpoints
 Work is committed in small steps for easy rollback.

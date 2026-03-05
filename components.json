@@ -11,9 +11,9 @@
     },
     "iconLibrary": "lucide",
     "aliases": {
-        "components": "~/widgets/uikit",
+        "components": "~/components",
         "utils": "~/lib/utils",
-        "ui": "~/widgets/uikit/ui",
+        "ui": "~/components/ui",
         "lib": "~/lib",
         "composables": "~/composables"
     },

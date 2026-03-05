@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useAbFlagsStore, useSessionStore, useSpinComposerStore } from '~~/core/stores';
 import SpinControls from '~~/app/features/spin/ui/SpinControls.vue';
 import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue';
 
-const sessionStore = useSessionStore();
-const spinStore = useSpinComposerStore();
-const abStore = useAbFlagsStore();
+const core = useCore();
+const sessionStore = core.stores.session();
+const spinStore = core.stores.spinComposer();
+const abStore = core.stores.abFlags();
 
 const { data: session } = await useFetch<{ authenticated: boolean }>('/api/v1/auth/session');
 if (!session.value?.authenticated) {

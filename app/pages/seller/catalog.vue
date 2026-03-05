@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import SellerProductCreateForm from '~~/app/features/catalog/ui/SellerProductCreateForm.vue';
 import SellerProductsList from '~~/app/features/catalog/ui/SellerProductsList.vue';
-import { useSellerCatalogStore, useSessionStore } from '~~/core/stores';
 
-const sessionStore = useSessionStore();
-const sellerCatalogStore = useSellerCatalogStore();
+const core = useCore();
+const sessionStore = core.stores.session();
+const sellerCatalogStore = core.stores.sellerCatalog();
 
 const accessReady = ref(false);
 const title = ref('');

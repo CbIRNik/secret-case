@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useGiftCodesStore, useSessionStore } from '~~/core/stores';
 import IssueGiftForm from '~~/app/features/gifts/ui/IssueGiftForm.vue';
 
-const sessionStore = useSessionStore();
-const giftStore = useGiftCodesStore();
+const core = useCore();
+const sessionStore = core.stores.session();
+const giftStore = core.stores.giftCodes();
 const accessReady = ref(false);
 
 const canIssue = computed(() => {

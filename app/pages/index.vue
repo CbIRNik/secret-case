@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { useSessionStore } from '~~/core/stores';
 import AuthButtons from '~~/app/features/session/ui/AuthButtons.vue';
 import ProfilePanel from '~~/app/features/session/ui/ProfilePanel.vue';
 
-const core = useNuxtApp().$core;
+const core = useCore();
 core.log();
 
-const sessionStore = useSessionStore();
+const sessionStore = core.stores.session();
 const { data: catalog } = await useFetch<{ items: Array<{ id: string; title: string; priceMinor: number }> }>(
   '/api/v1/catalog/products',
 );
