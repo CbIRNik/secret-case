@@ -40,14 +40,14 @@ async function signInSocial(provider: 'google' | 'github') {
 </script>
 
 <template>
-  <section class="rounded-lg border p-4 space-y-3">
-    <h2 class="text-xl font-medium">Auth</h2>
-    <div class="flex gap-3">
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold">Вход</h2>
+    <div class="flex flex-wrap gap-2">
       <a
         v-if="!isBetterAuth"
         data-testid="auth-login-google"
         href="/api/v1/auth/mock-login?provider=google"
-        class="rounded border px-3 py-2"
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
       >
         Login with Google
       </a>
@@ -55,7 +55,7 @@ async function signInSocial(provider: 'google' | 'github') {
         v-else
         data-testid="auth-login-google"
         type="button"
-        class="rounded border px-3 py-2"
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
         @click="signInSocial('google')"
       >
         Login with Google
@@ -64,7 +64,7 @@ async function signInSocial(provider: 'google' | 'github') {
         v-if="!isBetterAuth"
         data-testid="auth-login-github"
         href="/api/v1/auth/mock-login?provider=github"
-        class="rounded border px-3 py-2"
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
       >
         Login with GitHub
       </a>
@@ -72,7 +72,7 @@ async function signInSocial(provider: 'google' | 'github') {
         v-else
         data-testid="auth-login-github"
         type="button"
-        class="rounded border px-3 py-2"
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
         @click="signInSocial('github')"
       >
         Login with GitHub
@@ -81,11 +81,11 @@ async function signInSocial(provider: 'google' | 'github') {
         v-if="!isBetterAuth"
         data-testid="auth-login-seller"
         href="/api/v1/auth/mock-login?provider=google&role=SELLER"
-        class="rounded border px-3 py-2"
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
       >
         Login as Seller
       </a>
     </div>
-    <p v-if="props.authError || localError" class="text-sm text-red-600">{{ localError ?? props.authError }}</p>
+    <p v-if="props.authError || localError" class="text-sm text-rose-700">{{ localError ?? props.authError }}</p>
   </section>
 </template>

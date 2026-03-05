@@ -2,5 +2,5 @@ import { expect, test } from '@playwright/test';
 
 test('home page renders', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('SpinBerry MVP M1')).toBeVisible();
+  await expect(page.getByText('SpinBerry Store')).toBeVisible();
 });
