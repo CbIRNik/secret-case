@@ -208,7 +208,7 @@ export const useGiftCodesStore = defineStore('giftCodes', () => {
     giftError.value = null;
     redeemedGift.value = null;
     try {
-      redeemedGift.value = await api.gifts.redeem(code);
+      redeemedGift.value = await api.gifts.redeem(code, makeIdempotencyKey('gift_redeem'));
       return redeemedGift.value;
     } catch (error) {
       giftError.value = (error as Error).message;

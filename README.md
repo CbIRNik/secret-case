@@ -64,6 +64,18 @@ bun run dev:prisma
   - `spin_blink_enabled=true`
   - `spin_animation_speed_ms=800`
 
+## Reliability guards
+- Critical operations with `Idempotency-Key`:
+  - `POST /api/v1/spins`
+  - `POST /api/v1/wallet/topups`
+  - `POST /api/v1/wallet/topups/:id/confirm`
+  - `POST /api/v1/gifts/redeem`
+- Mock anti-fraud checks are enabled by default:
+  - `ANTI_FRAUD_ENABLED=true`
+  - `ANTI_FRAUD_MAX_TOPUP_MINOR=3000000`
+  - `ANTI_FRAUD_MAX_SPIN_ITEMS=20`
+  - `ANTI_FRAUD_MAX_GIFT_REDEEMS_PER_MINUTE=20`
+
 ## File storage (local + S3)
 - Upload endpoint (seller/admin): `POST /api/v1/files/upload`
 - Body: `{ "filename": string, "contentBase64": string, "contentType"?: string }`

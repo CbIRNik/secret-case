@@ -148,9 +148,10 @@ export function createMvpApi(fetcher: FetchFn) {
       history: () => fetcher<SpinHistoryResponse>('/api/v1/me/history/spins'),
     },
     gifts: {
-      redeem: (code: string) =>
+      redeem: (code: string, idempotencyKey: string) =>
         fetcher<GiftCodeResponse>('/api/v1/gifts/redeem', {
           method: 'POST',
+          headers: { 'Idempotency-Key': idempotencyKey },
           body: { code },
         }),
       create: (payload: { maxUses: number; discountBerries: number; ttlHours?: number }) =>
