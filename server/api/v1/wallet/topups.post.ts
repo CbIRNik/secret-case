@@ -9,14 +9,14 @@ interface TopupBody {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = requireUser(event);
+  const user = await requireUser(event);
   const config = useRuntimeConfig(event);
   const idempotencyKey = getHeader(event, 'idempotency-key');
   if (!idempotencyKey) {
     throw createError({ statusCode: 400, statusMessage: 'Idempotency-Key header is required' });
   }
 
-  const cached = repository.getIdempotency('/api/v1/wallet/topups', user.id, idempotencyKey);
+  const cached = await repository.getIdempotency('/api/v1/wallet/topups', user.id, idempotencyKey);
   if (cached) {
     return cached.response;
   }
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 422, statusMessage: `Topup amount must be <= ${maxMinor}` });
   }
 
-  const topup = repository.createTopup({
+  const topup = await repository.createTopup({
     userId: user.id,
     amountMoneyMinor: body.amountMoneyMinor,
     currency: body.currency ?? 'RUB',
@@ -54,7 +54,7 @@ export default defineEventHandler(async (event) => {
     },
   };
 
-  repository.saveIdempotency({
+  await repository.saveIdempotency({
     key: idempotencyKey,
     route: '/api/v1/wallet/topups',
     userId: user.id,

@@ -2,9 +2,9 @@ import { createError, getHeader } from 'h3';
 import { requireUser } from '~~/server/lib/m1-auth';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = requireUser(event);
+  const user = await requireUser(event);
   const topupId = getRouterParam(event, 'id');
   const idempotencyKey = getHeader(event, 'idempotency-key');
 
@@ -13,7 +13,7 @@ export default defineEventHandler((event) => {
   }
 
   const route = `/api/v1/wallet/topups/${topupId}/confirm`;
-  const cached = repository.getIdempotency(route, user.id, idempotencyKey);
+  const cached = await repository.getIdempotency(route, user.id, idempotencyKey);
   if (cached) {
     return cached.response;
   }
@@ -22,20 +22,20 @@ export default defineEventHandler((event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing topup id' });
   }
 
-  const topup = repository.findTopup(topupId);
+  const topup = await repository.findTopup(topupId);
   if (!topup || topup.userId !== user.id) {
     throw createError({ statusCode: 404, statusMessage: 'Topup not found' });
   }
 
-  const committed = repository.commitTopup(topupId);
-  const wallet = repository.getWallet(user.id);
+  const committed = await repository.commitTopup(topupId);
+  const wallet = await repository.getWallet(user.id);
 
   const response = {
     topup: committed,
     wallet,
   };
 
-  repository.saveIdempotency({
+  await repository.saveIdempotency({
     key: idempotencyKey,
     route,
     userId: user.id,

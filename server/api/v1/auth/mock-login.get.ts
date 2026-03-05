@@ -1,7 +1,7 @@
 import { getQuery, sendRedirect, setCookie } from 'h3';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
   const config = useRuntimeConfig(event);
   const query = getQuery(event);
@@ -10,9 +10,9 @@ export default defineEventHandler((event) => {
   const email = `${provider}-buyer@example.local`;
   const name = 'Buyer';
 
-  let user = repository.findUserByEmail(email);
+  let user = await repository.findUserByEmail(email);
   if (!user) {
-    user = repository.createUser({
+    user = await repository.createUser({
       email,
       name,
       roles: ['BUYER'],
@@ -20,7 +20,7 @@ export default defineEventHandler((event) => {
     });
   }
 
-  const session = repository.createSession(user.id);
+  const session = await repository.createSession(user.id);
   setCookie(event, 'sb_session', session.token, {
     httpOnly: true,
     sameSite: 'lax',

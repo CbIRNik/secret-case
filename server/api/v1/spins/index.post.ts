@@ -10,7 +10,7 @@ interface SpinBody {
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  const user = requireUser(event);
+  const user = await requireUser(event);
   const config = useRuntimeConfig(event);
   const idempotencyKey = getHeader(event, 'idempotency-key');
 
@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const route = '/api/v1/spins';
-  const cached = repository.getIdempotency(route, user.id, idempotencyKey);
+  const cached = await repository.getIdempotency(route, user.id, idempotencyKey);
   if (cached) {
     return cached.response;
   }
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'productIds must be non-empty array' });
   }
 
-  const spin = executeSpin({
+  const spin = await executeSpin({
     repository,
     userId: user.id,
     productIds: body.productIds,
@@ -46,7 +46,7 @@ export default defineEventHandler(async (event) => {
     },
   };
 
-  repository.saveIdempotency({
+  await repository.saveIdempotency({
     key: idempotencyKey,
     route,
     userId: user.id,

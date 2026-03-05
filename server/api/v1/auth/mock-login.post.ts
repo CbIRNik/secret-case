@@ -19,9 +19,9 @@ export default defineEventHandler(async (event) => {
   const name = body.name ?? 'Buyer';
   const roles = body.roles && body.roles.length ? body.roles : ['BUYER'];
 
-  let user = repository.findUserByEmail(email);
+  let user = await repository.findUserByEmail(email);
   if (!user) {
-    user = repository.createUser({
+    user = await repository.createUser({
       email,
       name,
       roles,
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const session = repository.createSession(user.id);
+  const session = await repository.createSession(user.id);
   setCookie(event, 'sb_session', session.token, {
     httpOnly: true,
     sameSite: 'lax',

@@ -8,16 +8,22 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:install": "playwright install chromium"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.4.2",
+    "@prisma/client": "^7.4.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-vue-next": "^0.562.0",
     "nuxt": "^4.3.1",
+    "pg": "^8.20.0",
     "reka-ui": "^2.9.0",
     "shadcn-nuxt": "2.4.3",
     "tailwind-merge": "^3.5.0",
@@ -27,9 +33,9 @@
   "devDependencies": {
     "@pinia/nuxt": "^0.11.3",
     "@playwright/test": "^1.58.2",
-    "@playwright/test": "^1.58.2",
     "@tailwindcss/vite": "^4.2.1",
     "@vueuse/nuxt": "^14.2.1",
+    "prisma": "^7.4.2",
     "shadcn-vue": "^2.4.3",
     "tailwindcss": "^4.2.1",
     "tw-animate-css": "^1.4.0"

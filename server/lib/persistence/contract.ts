@@ -33,24 +33,24 @@ export interface PushSpinInput {
 }
 
 export interface PersistenceRepository {
-  createUser(input: CreateUserInput): User;
-  findUserById(userId: string): User | null;
-  findUserByEmail(email: string): User | null;
+  createUser(input: CreateUserInput): Promise<User>;
+  findUserById(userId: string): Promise<User | null>;
+  findUserByEmail(email: string): Promise<User | null>;
 
-  createSession(userId: string): Session;
-  findSession(token: string): Session | null;
+  createSession(userId: string): Promise<Session>;
+  findSession(token: string): Promise<Session | null>;
 
-  getWallet(userId: string): Wallet;
-  listWalletEntries(userId: string): WalletEntry[];
-  pushWalletEntry(userId: string, input: PushWalletEntryInput): WalletEntry;
+  getWallet(userId: string): Promise<Wallet>;
+  listWalletEntries(userId: string): Promise<WalletEntry[]>;
+  pushWalletEntry(userId: string, input: PushWalletEntryInput): Promise<WalletEntry>;
 
-  createTopup(input: CreateTopupInput): WalletTopup;
-  findTopup(topupId: string): WalletTopup | null;
-  commitTopup(topupId: string): WalletTopup;
+  createTopup(input: CreateTopupInput): Promise<WalletTopup>;
+  findTopup(topupId: string): Promise<WalletTopup | null>;
+  commitTopup(topupId: string): Promise<WalletTopup>;
 
-  getIdempotency(route: string, userId: string, key: string): IdempotencyRecord | null;
-  saveIdempotency(record: IdempotencyRecord): void;
+  getIdempotency(route: string, userId: string, key: string): Promise<IdempotencyRecord | null>;
+  saveIdempotency(record: IdempotencyRecord): Promise<void>;
 
-  pushSpin(input: PushSpinInput): SpinRecord;
-  listSpins(userId: string): SpinRecord[];
+  pushSpin(input: PushSpinInput): Promise<SpinRecord>;
+  listSpins(userId: string): Promise<SpinRecord[]>;
 }

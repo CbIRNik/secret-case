@@ -8,7 +8,7 @@ interface QuoteBody {
 }
 
 export default defineEventHandler(async (event) => {
-  requireUser(event);
+  await requireUser(event);
   const config = useRuntimeConfig(event);
   const body = await readBody<QuoteBody>(event);
 

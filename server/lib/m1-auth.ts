@@ -3,14 +3,14 @@ import type { H3Event } from 'h3';
 import { getPersistenceRepository } from './persistence';
 import type { User } from './m1-types';
 
-export function getCurrentUser(event: H3Event): User | null {
+export async function getCurrentUser(event: H3Event): Promise<User | null> {
   const repository = getPersistenceRepository(event);
   const token = getCookie(event, 'sb_session');
   if (!token) {
     return null;
   }
 
-  const session = repository.findSession(token);
+  const session = await repository.findSession(token);
   if (!session) {
     return null;
   }
@@ -18,8 +18,8 @@ export function getCurrentUser(event: H3Event): User | null {
   return repository.findUserById(session.userId);
 }
 
-export function requireUser(event: H3Event): User {
-  const user = getCurrentUser(event);
+export async function requireUser(event: H3Event): Promise<User> {
+  const user = await getCurrentUser(event);
   if (!user) {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
   }

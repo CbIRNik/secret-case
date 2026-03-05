@@ -48,29 +48,29 @@ function selectWinner(items: CatalogProduct[], seed: string): CatalogProduct {
   return items[index] as CatalogProduct;
 }
 
-export function executeSpin(params: {
+export async function executeSpin(params: {
   repository: PersistenceRepository;
   userId: string;
   productIds: string[];
   excludedProductIds?: string[];
   commissionBerries: number;
   idempotencyKey: string;
-}): {
+}): Promise<{
   id: string;
   status: 'COMMITTED';
   oddsN: number;
   finalPriceBerries: number;
   winningItem: CatalogProduct;
   createdAt: string;
-} {
+}> {
   const quote = computeQuoteInternal(params.productIds, params.excludedProductIds ?? [], params.commissionBerries);
-  const wallet = params.repository.getWallet(params.userId);
+  const wallet = await params.repository.getWallet(params.userId);
 
   if (wallet.balanceBerries < quote.finalPriceBerries) {
     throw createError({ statusCode: 422, statusMessage: 'Insufficient berries balance' });
   }
 
-  params.repository.pushWalletEntry(params.userId, {
+  await params.repository.pushWalletEntry(params.userId, {
     type: 'DEBIT',
     reason: 'SPIN_PAYMENT',
     amountBerries: quote.finalPriceBerries,
@@ -83,7 +83,7 @@ export function executeSpin(params: {
 
   const winningItem = selectWinner(quote.items, `${params.userId}:${params.idempotencyKey}`);
 
-  const spin = params.repository.pushSpin({
+  const spin = await params.repository.pushSpin({
     userId: params.userId,
     status: 'COMMITTED',
     oddsN: quote.oddsN,
