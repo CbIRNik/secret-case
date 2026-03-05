@@ -32,6 +32,25 @@ export interface PushSpinInput {
   winningItem: CatalogProduct;
 }
 
+export interface PromoRecord {
+  code: string;
+  type: 'PERCENT' | 'FIXED_BERRIES';
+  value: number;
+  active: boolean;
+  usesCount: number;
+}
+
+export interface GiftRecord {
+  code: string;
+  issuerId: string;
+  discountBerries: number;
+  maxUses: number;
+  usesCount: number;
+  active: boolean;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
 export interface PersistenceRepository {
   createUser(input: CreateUserInput): Promise<User>;
   findUserById(userId: string): Promise<User | null>;
@@ -53,4 +72,18 @@ export interface PersistenceRepository {
 
   pushSpin(input: PushSpinInput): Promise<SpinRecord>;
   listSpins(userId: string): Promise<SpinRecord[]>;
+
+  findPromoByCode(code: string): Promise<PromoRecord | null>;
+  incrementPromoUses(code: string): Promise<void>;
+
+  findGiftByCode(code: string): Promise<GiftRecord | null>;
+  createGiftCode(input: {
+    issuerId: string;
+    code: string;
+    discountBerries: number;
+    maxUses: number;
+    expiresAt: string | null;
+  }): Promise<GiftRecord>;
+  hasGiftRedemption(code: string, userId: string): Promise<boolean>;
+  markGiftRedeemed(code: string, userId: string): Promise<void>;
 }

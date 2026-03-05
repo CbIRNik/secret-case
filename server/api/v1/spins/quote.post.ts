@@ -2,6 +2,7 @@ import { createError, readBody } from 'h3';
 import { requireUser } from '~~/server/lib/m1-auth';
 import { quoteSpin } from '~~/server/lib/m1-spin';
 import { evaluateDiscount } from '~~/server/lib/m1-discounts';
+import { getPersistenceRepository } from '~~/server/lib/persistence';
 
 interface QuoteBody {
   productIds: string[];
@@ -11,6 +12,7 @@ interface QuoteBody {
 }
 
 export default defineEventHandler(async (event) => {
+  const repository = getPersistenceRepository(event);
   const user = await requireUser(event);
   const config = useRuntimeConfig(event);
   const body = await readBody<QuoteBody>(event);
@@ -25,7 +27,8 @@ export default defineEventHandler(async (event) => {
     commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
   });
 
-  const discount = evaluateDiscount({
+  const discount = await evaluateDiscount({
+    repository,
     userId: user.id,
     baseBerries: baseQuote.finalPriceBerries,
     promoCode: body.promoCode,

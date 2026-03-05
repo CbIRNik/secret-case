@@ -1,54 +1,22 @@
 import { createError } from 'h3';
+import type { PersistenceRepository } from './persistence/contract';
 
 export type PromoType = 'PERCENT' | 'FIXED_BERRIES';
 
-export interface PromoDefinition {
-  code: string;
-  type: PromoType;
-  value: number;
-  active: boolean;
-  usesCount: number;
-}
-
-export interface GiftDefinition {
-  code: string;
-  issuerId: string;
-  discountBerries: number;
-  maxUses: number;
-  usesCount: number;
-  active: boolean;
-  expiresAt: string | null;
-  createdAt: string;
-}
-
-const promos = new Map<string, PromoDefinition>([
-  ['WELCOME10', { code: 'WELCOME10', type: 'PERCENT', value: 10, active: true, usesCount: 0 }],
-  ['BERRY30', { code: 'BERRY30', type: 'FIXED_BERRIES', value: 30, active: true, usesCount: 0 }],
-]);
-
-const gifts = new Map<string, GiftDefinition>([
-  [
-    'GIFT50',
-    {
-      code: 'GIFT50',
-      issuerId: 'seed',
-      discountBerries: 50,
-      maxUses: 1,
-      usesCount: 0,
-      active: true,
-      expiresAt: null,
-      createdAt: new Date().toISOString(),
-    },
-  ],
-]);
-
-const giftRedemptions = new Map<string, Set<string>>();
+const defaultPromos = {
+  WELCOME10: { code: 'WELCOME10', type: 'PERCENT' as const, value: 10, active: true, usesCount: 0 },
+  BERRY30: { code: 'BERRY30', type: 'FIXED_BERRIES' as const, value: 30, active: true, usesCount: 0 },
+};
 
 function normalizeCode(code: string) {
   return code.trim().toUpperCase();
 }
 
-function computePromoDiscount(baseBerries: number, promo?: PromoDefinition) {
+function getDefaultPromo(code: string) {
+  return defaultPromos[code as keyof typeof defaultPromos] ?? null;
+}
+
+function computePromoDiscount(baseBerries: number, promo?: { type: PromoType; value: number; active: boolean }) {
   if (!promo || !promo.active) {
     return 0;
   }
@@ -60,28 +28,17 @@ function computePromoDiscount(baseBerries: number, promo?: PromoDefinition) {
   return promo.value;
 }
 
-function computeGiftDiscount(gift: GiftDefinition | undefined) {
+function computeGiftDiscount(gift: { discountBerries: number; active: boolean } | undefined) {
   if (!gift || !gift.active) {
     return 0;
   }
   return gift.discountBerries;
 }
 
-export function getPromo(code: string | undefined) {
-  if (!code) {
-    return null;
-  }
-  return promos.get(normalizeCode(code)) ?? null;
-}
-
-export function getGift(code: string | undefined) {
-  if (!code) {
-    return null;
-  }
-  return gifts.get(normalizeCode(code)) ?? null;
-}
-
-function assertGiftUsable(gift: GiftDefinition, userId: string) {
+function assertGiftUsable(
+  gift: { active: boolean; expiresAt: string | null; maxUses: number; usesCount: number },
+  alreadyRedeemed: boolean,
+) {
   if (!gift.active) {
     throw createError({ statusCode: 422, statusMessage: 'Gift code is not active' });
   }
@@ -94,31 +51,34 @@ function assertGiftUsable(gift: GiftDefinition, userId: string) {
     throw createError({ statusCode: 422, statusMessage: 'Gift code exhausted' });
   }
 
-  const users = giftRedemptions.get(gift.code) ?? new Set<string>();
-  if (users.has(userId)) {
+  if (alreadyRedeemed) {
     throw createError({ statusCode: 422, statusMessage: 'Gift code already used by this user' });
   }
 }
 
-export function evaluateDiscount(params: {
+export async function evaluateDiscount(params: {
+  repository: PersistenceRepository;
   userId: string;
   baseBerries: number;
   promoCode?: string;
   giftCode?: string;
 }) {
-  const promo = getPromo(params.promoCode ?? undefined);
-  const gift = getGift(params.giftCode ?? undefined);
+  const promoCode = params.promoCode ? normalizeCode(params.promoCode) : undefined;
+  const giftCode = params.giftCode ? normalizeCode(params.giftCode) : undefined;
+  const promo = promoCode ? (await params.repository.findPromoByCode(promoCode)) ?? getDefaultPromo(promoCode) : null;
+  const gift = giftCode ? await params.repository.findGiftByCode(giftCode) : null;
 
-  if (params.promoCode && !promo) {
+  if (promoCode && !promo) {
     throw createError({ statusCode: 422, statusMessage: 'Promo code not found' });
   }
 
-  if (params.giftCode && !gift) {
+  if (giftCode && !gift) {
     throw createError({ statusCode: 422, statusMessage: 'Gift code not found' });
   }
 
   if (gift) {
-    assertGiftUsable(gift, params.userId);
+    const alreadyRedeemed = await params.repository.hasGiftRedemption(gift.code, params.userId);
+    assertGiftUsable(gift, alreadyRedeemed);
   }
 
   const promoDiscount = computePromoDiscount(params.baseBerries, promo ?? undefined);
@@ -133,81 +93,104 @@ export function evaluateDiscount(params: {
   };
 }
 
-export function consumeDiscounts(params: {
+export async function consumeDiscounts(params: {
+  repository: PersistenceRepository;
   userId: string;
   promoCode?: string;
   giftCode?: string;
 }) {
   if (params.promoCode) {
-    const promo = getPromo(params.promoCode);
+    const code = normalizeCode(params.promoCode);
+    const promo = (await params.repository.findPromoByCode(code)) ?? getDefaultPromo(code);
     if (promo && promo.active) {
-      promo.usesCount += 1;
+      const persistedPromo = await params.repository.findPromoByCode(code);
+      if (persistedPromo) {
+        await params.repository.incrementPromoUses(code);
+      }
     }
   }
 
   if (params.giftCode) {
-    const gift = getGift(params.giftCode);
+    const code = normalizeCode(params.giftCode);
+    const gift = await params.repository.findGiftByCode(code);
     if (!gift) {
       throw createError({ statusCode: 422, statusMessage: 'Gift code not found' });
     }
 
-    assertGiftUsable(gift, params.userId);
-    gift.usesCount += 1;
-    const users = giftRedemptions.get(gift.code) ?? new Set<string>();
-    users.add(params.userId);
-    giftRedemptions.set(gift.code, users);
+    const alreadyRedeemed = await params.repository.hasGiftRedemption(gift.code, params.userId);
+    assertGiftUsable(gift, alreadyRedeemed);
+    await params.repository.markGiftRedeemed(code, params.userId);
   }
 }
 
-export function validatePromoCode(code: string, baseBerries: number) {
-  const promo = getPromo(code);
+export async function validatePromoCode(params: {
+  repository: PersistenceRepository;
+  code: string;
+  baseBerries: number;
+}) {
+  const normalizedCode = normalizeCode(params.code);
+  const promo = (await params.repository.findPromoByCode(normalizedCode)) ?? getDefaultPromo(normalizedCode);
   if (!promo || !promo.active) {
     throw createError({ statusCode: 422, statusMessage: 'Promo code is invalid' });
   }
 
-  const discountBerries = computePromoDiscount(baseBerries, promo);
+  const discountBerries = computePromoDiscount(params.baseBerries, promo);
   return {
     code: promo.code,
     type: promo.type,
     discountBerries,
-    finalBerries: Math.max(0, baseBerries - discountBerries),
+    finalBerries: Math.max(0, params.baseBerries - discountBerries),
   };
 }
 
-export function createGiftCode(params: {
+function generateGiftCode() {
+  return `GIFT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+}
+
+export async function createGiftCode(params: {
+  repository: PersistenceRepository;
   issuerId: string;
   maxUses: number;
   discountBerries: number;
   ttlHours?: number;
 }) {
-  const code = `GIFT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   const createdAt = new Date();
   const expiresAt = params.ttlHours && params.ttlHours > 0
     ? new Date(createdAt.getTime() + params.ttlHours * 60 * 60 * 1000).toISOString()
     : null;
 
-  const gift: GiftDefinition = {
-    code,
-    issuerId: params.issuerId,
-    discountBerries: params.discountBerries,
-    maxUses: params.maxUses,
-    usesCount: 0,
-    active: true,
-    expiresAt,
-    createdAt: createdAt.toISOString(),
-  };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = generateGiftCode();
+    const exists = await params.repository.findGiftByCode(code);
+    if (exists) {
+      continue;
+    }
 
-  gifts.set(code, gift);
-  return gift;
+    return params.repository.createGiftCode({
+      issuerId: params.issuerId,
+      code,
+      discountBerries: params.discountBerries,
+      maxUses: params.maxUses,
+      expiresAt,
+    });
+  }
+
+  throw createError({ statusCode: 500, statusMessage: 'Unable to generate unique gift code' });
 }
 
-export function redeemGiftCode(userId: string, code: string) {
-  const gift = getGift(code);
+export async function redeemGiftCode(params: {
+  repository: PersistenceRepository;
+  userId: string;
+  code: string;
+}) {
+  const normalizedCode = normalizeCode(params.code);
+  const gift = await params.repository.findGiftByCode(normalizedCode);
   if (!gift) {
     throw createError({ statusCode: 404, statusMessage: 'Gift code not found' });
   }
 
-  assertGiftUsable(gift, userId);
+  const alreadyRedeemed = await params.repository.hasGiftRedemption(gift.code, params.userId);
+  assertGiftUsable(gift, alreadyRedeemed);
 
   return {
     code: gift.code,

@@ -38,7 +38,8 @@ export default defineEventHandler(async (event) => {
     commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
   });
 
-  const discount = evaluateDiscount({
+  const discount = await evaluateDiscount({
+    repository,
     userId: user.id,
     baseBerries: baseQuote.finalPriceBerries,
     promoCode: body.promoCode,
@@ -55,7 +56,8 @@ export default defineEventHandler(async (event) => {
     idempotencyKey,
   });
 
-  consumeDiscounts({
+  await consumeDiscounts({
+    repository,
     userId: user.id,
     promoCode: body.promoCode,
     giftCode: body.giftCode,

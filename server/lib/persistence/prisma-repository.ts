@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createError } from 'h3';
-import { Role, SpinStatus, SpinType, UserStatus, WalletEntryType, type Prisma } from '@prisma/client';
+import {
+  GiftCodeStatus,
+  PromoStatus,
+  Role,
+  SpinStatus,
+  SpinType,
+  UserStatus,
+  WalletEntryType,
+  type Prisma,
+} from '@prisma/client';
 import { getPrismaClient } from './prisma-client';
 import type {
   CreateTopupInput,
@@ -104,6 +113,19 @@ function requireWallet(wallet: { id: string; balanceBerries: number; holdBerries
     throw createError({ statusCode: 404, statusMessage: `Wallet not found for ${userId}` });
   }
   return wallet;
+}
+
+function normalizeCode(code: string) {
+  return code.trim().toUpperCase();
+}
+
+function isDateActive(startsAt: Date | null, expiresAt: Date | null) {
+  const nowTs = Date.now();
+  const startsAtTs = startsAt ? startsAt.getTime() : null;
+  const expiresAtTs = expiresAt ? expiresAt.getTime() : null;
+  const started = startsAtTs === null || startsAtTs <= nowTs;
+  const notExpired = expiresAtTs === null || expiresAtTs > nowTs;
+  return started && notExpired;
 }
 
 function applyWalletBalance(wallet: { balanceBerries: number; holdBerries: number }, input: PushWalletEntryInput) {
@@ -402,6 +424,211 @@ export const prismaRepository: PersistenceRepository = {
         },
       })
       .then(() => undefined);
+  },
+
+  findPromoByCode: (code: string) => {
+    const prisma = getPrismaClient();
+    const normalized = normalizeCode(code);
+    return prisma.promoCode
+      .findFirst({
+        where: {
+          code: normalized,
+          deletedAt: null,
+        },
+      })
+      .then((promo) => {
+        if (!promo) {
+          return null;
+        }
+
+        const active =
+          promo.status === PromoStatus.ACTIVE
+          && isDateActive(promo.startsAt, promo.expiresAt)
+          && (promo.maxUses === null || promo.usesCount < promo.maxUses);
+
+        return {
+          code: promo.code,
+          type: promo.type,
+          value: Number(promo.value),
+          active,
+          usesCount: promo.usesCount,
+        };
+      });
+  },
+
+  incrementPromoUses: async (code: string) => {
+    const prisma = getPrismaClient();
+    const normalized = normalizeCode(code);
+    const promo = await prisma.promoCode.findFirst({
+      where: {
+        code: normalized,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        status: true,
+        startsAt: true,
+        expiresAt: true,
+        maxUses: true,
+        usesCount: true,
+      },
+    });
+
+    if (!promo) {
+      return;
+    }
+
+    const active =
+      promo.status === PromoStatus.ACTIVE
+      && isDateActive(promo.startsAt, promo.expiresAt)
+      && (promo.maxUses === null || promo.usesCount < promo.maxUses);
+
+    if (!active) {
+      return;
+    }
+
+    await prisma.promoCode.update({
+      where: { id: promo.id },
+      data: {
+        usesCount: { increment: 1 },
+      },
+    });
+  },
+
+  findGiftByCode: (code: string) => {
+    const prisma = getPrismaClient();
+    const normalized = normalizeCode(code);
+    return prisma.giftCode
+      .findFirst({
+        where: {
+          code: normalized,
+          deletedAt: null,
+        },
+      })
+      .then((gift) => {
+        if (!gift) {
+          return null;
+        }
+
+        const payload = (gift.payload ?? {}) as { discountBerries?: unknown };
+        const discountBerries = Number(payload.discountBerries ?? 0);
+        const active =
+          gift.status === GiftCodeStatus.ACTIVE
+          && isDateActive(gift.startsAt, gift.expiresAt)
+          && (gift.maxUses <= 0 || gift.usesCount < gift.maxUses);
+
+        return {
+          code: gift.code,
+          issuerId: gift.issuerId,
+          discountBerries: Number.isFinite(discountBerries) ? Math.max(0, Math.floor(discountBerries)) : 0,
+          maxUses: gift.maxUses,
+          usesCount: gift.usesCount,
+          active,
+          expiresAt: gift.expiresAt ? gift.expiresAt.toISOString() : null,
+          createdAt: gift.createdAt.toISOString(),
+        };
+      });
+  },
+
+  createGiftCode: (input) => {
+    const prisma = getPrismaClient();
+    return prisma.giftCode
+      .create({
+        data: {
+          code: normalizeCode(input.code),
+          issuerId: input.issuerId,
+          maxUses: input.maxUses,
+          startsAt: null,
+          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          status: GiftCodeStatus.ACTIVE,
+          payload: {
+            discountBerries: input.discountBerries,
+          },
+        },
+      })
+      .then((gift) => ({
+        code: gift.code,
+        issuerId: gift.issuerId,
+        discountBerries: input.discountBerries,
+        maxUses: gift.maxUses,
+        usesCount: gift.usesCount,
+        active: gift.status === GiftCodeStatus.ACTIVE,
+        expiresAt: gift.expiresAt ? gift.expiresAt.toISOString() : null,
+        createdAt: gift.createdAt.toISOString(),
+      }));
+  },
+
+  hasGiftRedemption: (code: string, userId: string) => {
+    const prisma = getPrismaClient();
+    const normalized = normalizeCode(code);
+    return prisma.giftCodeRedemption
+      .findFirst({
+        where: {
+          userId,
+          giftCode: {
+            code: normalized,
+          },
+        },
+        select: { id: true },
+      })
+      .then((row) => Boolean(row));
+  },
+
+  markGiftRedeemed: async (code: string, userId: string) => {
+    const prisma = getPrismaClient();
+    const normalized = normalizeCode(code);
+
+    await prisma.$transaction(async (tx) => {
+      const gift = await tx.giftCode.findFirst({
+        where: {
+          code: normalized,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          maxUses: true,
+          usesCount: true,
+          status: true,
+          startsAt: true,
+          expiresAt: true,
+        },
+      });
+
+      if (!gift) {
+        throw createError({ statusCode: 422, statusMessage: 'Gift code not found' });
+      }
+
+      try {
+        await tx.giftCodeRedemption.create({
+          data: {
+            giftCodeId: gift.id,
+            userId,
+          },
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw createError({ statusCode: 422, statusMessage: 'Gift code already used by this user' });
+        }
+        throw error;
+      }
+
+      const nowDate = new Date();
+      const updated = await tx.giftCode.updateMany({
+        where: {
+          id: gift.id,
+          status: GiftCodeStatus.ACTIVE,
+          OR: [{ startsAt: null }, { startsAt: { lte: nowDate } }],
+          AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: nowDate } }] }, { usesCount: { lt: gift.maxUses } }],
+        },
+        data: {
+          usesCount: { increment: 1 },
+        },
+      });
+
+      if (updated.count === 0) {
+        throw createError({ statusCode: 422, statusMessage: 'Gift code exhausted' });
+      }
+    });
   },
 
   pushSpin: (input: PushSpinInput) => {
