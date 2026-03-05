@@ -256,3 +256,58 @@ export const useAbFlagsStore = defineStore('abFlags', () => {
     getStringFlag,
   };
 });
+
+export const useSellerCatalogStore = defineStore('sellerCatalog', () => {
+  const api = createMvpApi($fetch);
+  const items = ref<ProductDto[]>([]);
+  const busy = ref(false);
+  const errorText = ref<string | null>(null);
+
+  async function refreshMine() {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      const response = await api.catalog.sellerProducts();
+      items.value = response.items;
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function createProduct(payload: { title: string; priceMinor: number }) {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      await api.catalog.createProduct(payload);
+      await refreshMine();
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function updateProduct(id: string, payload: { title?: string; priceMinor?: number }) {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      await api.catalog.updateProduct(id, payload);
+      await refreshMine();
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return {
+    items,
+    busy,
+    errorText,
+    refreshMine,
+    createProduct,
+    updateProduct,
+  };
+});
