@@ -21,6 +21,7 @@ onMounted(async () => {
           <NuxtLink to="/spin/compose" class="nav-link">Spin</NuxtLink>
           <NuxtLink to="/profile/history" class="nav-link">История</NuxtLink>
           <NuxtLink to="/seller/catalog" class="nav-link">Кабинет продавца</NuxtLink>
+          <NuxtLink to="/moderation/catalog" class="nav-link">Модерация</NuxtLink>
         </nav>
 
         <div class="flex items-center gap-3">

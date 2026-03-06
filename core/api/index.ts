@@ -113,6 +113,7 @@ export function createMvpApi(fetcher: FetchFn) {
     },
     catalog: {
       products: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/products'),
+      moderationProducts: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/moderation/products'),
       sellerProducts: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/seller/products'),
       createProduct: (payload: { title: string; priceMinor: number; currency?: 'RUB' }) =>
         fetcher<{ item: ProductDto }>('/api/v1/catalog/products', {

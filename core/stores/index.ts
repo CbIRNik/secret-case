@@ -338,3 +338,58 @@ export const useSellerCatalogStore = defineStore('sellerCatalog', () => {
     updateProduct,
   };
 });
+
+export const useModerationCatalogStore = defineStore('moderationCatalog', () => {
+  const api = createMvpApi($fetch);
+  const items = ref<ProductDto[]>([]);
+  const busy = ref(false);
+  const errorText = ref<string | null>(null);
+
+  async function refresh() {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      const response = await api.catalog.moderationProducts();
+      items.value = response.items;
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function blockProduct(id: string) {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      await api.catalog.blockProduct(id);
+      await refresh();
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function unblockProduct(id: string) {
+    busy.value = true;
+    errorText.value = null;
+    try {
+      await api.catalog.unblockProduct(id);
+      await refresh();
+    } catch (error) {
+      errorText.value = (error as Error).message;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return {
+    items,
+    busy,
+    errorText,
+    refresh,
+    blockProduct,
+    unblockProduct,
+  };
+});

@@ -2,6 +2,7 @@ import type {
   useAbFlagsStore,
   useCatalogStore,
   useGiftCodesStore,
+  useModerationCatalogStore,
   useSellerCatalogStore,
   useSessionStore,
   useSpinComposerStore,
@@ -18,6 +19,7 @@ export interface ICoreRegistry {
     abFlags: typeof useAbFlagsStore;
     catalog: typeof useCatalogStore;
     sellerCatalog: typeof useSellerCatalogStore;
+    moderationCatalog: typeof useModerationCatalogStore;
   };
   readonly services: {
     authClient: typeof getAuthClient;

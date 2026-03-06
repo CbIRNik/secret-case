@@ -3,6 +3,7 @@ import {
   useAbFlagsStore,
   useCatalogStore,
   useGiftCodesStore,
+  useModerationCatalogStore,
   useSellerCatalogStore,
   useSessionStore,
   useSpinComposerStore,
@@ -19,6 +20,7 @@ export const CoreRegistry: ICoreRegistry = {
     abFlags: useAbFlagsStore,
     catalog: useCatalogStore,
     sellerCatalog: useSellerCatalogStore,
+    moderationCatalog: useModerationCatalogStore,
   },
   services: {
     authClient: getAuthClient,
