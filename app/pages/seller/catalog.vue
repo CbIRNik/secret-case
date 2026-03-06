@@ -27,6 +27,13 @@ async function createProduct() {
   }
 }
 
+async function updateProduct(payload: { id: string; title: string; priceMinor: number }) {
+  await sellerCatalogStore.updateProduct(payload.id, {
+    title: payload.title,
+    priceMinor: payload.priceMinor,
+  });
+}
+
 onMounted(async () => {
   const authenticated = await sessionStore.refreshMe();
   if (!authenticated || !canAccess.value) {
@@ -55,7 +62,11 @@ onMounted(async () => {
           @update:title="title = $event"
           @update:price-minor="priceMinor = $event"
         />
-        <SellerProductsList :items="sellerCatalogStore.items" />
+        <SellerProductsList
+          :items="sellerCatalogStore.items"
+          :busy="sellerCatalogStore.busy"
+          @update="updateProduct"
+        />
       </CardContent>
     </Card>
   </main>
