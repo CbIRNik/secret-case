@@ -167,15 +167,52 @@ export const useSpinComposerStore = defineStore('spinComposer', () => {
 export const useSpinHistoryStore = defineStore('spinHistory', () => {
   const api = createMvpApi($fetch);
   const rows = ref<SpinHistoryRowDto[]>([]);
+  const page = ref(1);
+  const pageSize = ref(10);
+  const total = ref(0);
+  const hasMore = ref(false);
+  const loading = ref(false);
 
   async function refresh() {
-    const response = await api.spins.history();
+    loading.value = true;
+    page.value = 1;
+    const response = await api.spins.history({
+      page: page.value,
+      pageSize: pageSize.value,
+    });
     rows.value = response.items;
+    total.value = response.meta.total;
+    hasMore.value = response.meta.hasMore;
+    loading.value = false;
+  }
+
+  async function loadMore() {
+    if (!hasMore.value || loading.value) {
+      return;
+    }
+
+    loading.value = true;
+    const nextPage = page.value + 1;
+    const response = await api.spins.history({
+      page: nextPage,
+      pageSize: pageSize.value,
+    });
+    rows.value = [...rows.value, ...response.items];
+    page.value = nextPage;
+    total.value = response.meta.total;
+    hasMore.value = response.meta.hasMore;
+    loading.value = false;
   }
 
   return {
     rows,
+    page,
+    pageSize,
+    total,
+    hasMore,
+    loading,
     refresh,
+    loadMore,
   };
 });
 

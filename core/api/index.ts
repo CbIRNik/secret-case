@@ -65,6 +65,12 @@ export interface SpinHistoryRowDto {
 
 export interface SpinHistoryResponse {
   items: SpinHistoryRowDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    hasMore: boolean;
+  };
 }
 
 export interface GiftCodeResponse {
@@ -146,7 +152,10 @@ export function createMvpApi(fetcher: FetchFn) {
           headers: { 'Idempotency-Key': idempotencyKey },
           body: payload,
         }),
-      history: () => fetcher<SpinHistoryResponse>('/api/v1/me/history/spins'),
+      history: (query?: { page?: number; pageSize?: number }) =>
+        fetcher<SpinHistoryResponse>('/api/v1/me/history/spins', {
+          query,
+        }),
     },
     gifts: {
       redeem: (code: string, idempotencyKey: string) =>
