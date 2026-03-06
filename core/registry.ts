@@ -1,6 +1,7 @@
 import type { ICoreRegistry } from './contract';
 import {
   useAbFlagsStore,
+  useCatalogStore,
   useGiftCodesStore,
   useSellerCatalogStore,
   useSessionStore,
@@ -16,6 +17,7 @@ export const CoreRegistry: ICoreRegistry = {
     spinHistory: useSpinHistoryStore,
     giftCodes: useGiftCodesStore,
     abFlags: useAbFlagsStore,
+    catalog: useCatalogStore,
     sellerCatalog: useSellerCatalogStore,
   },
   services: {

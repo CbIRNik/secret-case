@@ -1,5 +1,6 @@
 import type {
   useAbFlagsStore,
+  useCatalogStore,
   useGiftCodesStore,
   useSellerCatalogStore,
   useSessionStore,
@@ -15,6 +16,7 @@ export interface ICoreRegistry {
     spinHistory: typeof useSpinHistoryStore;
     giftCodes: typeof useGiftCodesStore;
     abFlags: typeof useAbFlagsStore;
+    catalog: typeof useCatalogStore;
     sellerCatalog: typeof useSellerCatalogStore;
   };
   readonly services: {
