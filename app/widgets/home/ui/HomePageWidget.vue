@@ -73,7 +73,7 @@ const sliderPaused = ref(false);
 let heroTimer: ReturnType<typeof setInterval> | null = null;
 
 const slideCount = slides.length;
-const activeSlide = computed<HeroSlide>(() => slides[currentSlide.value] || slides[0]);
+const activeSlide = computed<HeroSlide>(() => slides[currentSlide.value] || slides[0]!);
 const allItems = computed(() => catalogStore.items);
 
 const categories = computed(() => {
