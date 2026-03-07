@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ArrowLeft } from 'lucide-vue-next';
+import { Button } from '~/components/ui/button';
 import ProfilePanel from '~~/app/features/session/ui/ProfilePanel.vue';
 
 const core = useCore();
@@ -27,25 +29,38 @@ await callOnce('profile-session-bootstrap', async () => {
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-2xl px-4 py-8">
-    <div class="h-fit rounded-xl border border-border/70 bg-card p-6 text-card-foreground shadow-sm">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Профиль пользователя</h1>
-        <p class="text-muted-foreground">Управление кошельком и данными</p>
+  <main class="min-h-screen pb-12">
+    <!-- Header -->
+    <div class="border-b bg-background/80 backdrop-blur-sm">
+      <div class="mx-auto flex h-14 max-w-2xl items-center gap-4 px-4 sm:px-6">
+        <Button as-child variant="ghost" size="icon" class="h-8 w-8">
+          <NuxtLink to="/">
+            <ArrowLeft class="size-4" />
+          </NuxtLink>
+        </Button>
+        <div>
+          <h1 class="text-lg font-semibold">Profile</h1>
+          <p class="text-xs text-muted-foreground">Manage your account and wallet</p>
+        </div>
       </div>
+    </div>
 
-      <template v-if="sessionStore.user && sessionStore.wallet">
-        <ProfilePanel
-          :user="sessionStore.user"
-          :wallet="sessionStore.wallet"
-          :amount="amount"
-          :topup-state="sessionStore.topupState"
-          @topup="mockTopup"
-          @update:amount="amount = $event"
-        />
-      </template>
-      <div v-else class="text-center py-10 text-muted-foreground">
-        Вы не авторизованы.
+    <!-- Content -->
+    <div class="mx-auto max-w-2xl px-4 py-6 sm:px-6">
+      <div class="surface-panel-elevated p-6">
+        <template v-if="sessionStore.user && sessionStore.wallet">
+          <ProfilePanel
+            :user="sessionStore.user"
+            :wallet="sessionStore.wallet"
+            :amount="amount"
+            :topup-state="sessionStore.topupState"
+            @topup="mockTopup"
+            @update:amount="amount = $event"
+          />
+        </template>
+        <div v-else class="py-12 text-center text-muted-foreground">
+          <p>You are not signed in.</p>
+        </div>
       </div>
     </div>
   </main>
