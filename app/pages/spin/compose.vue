@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Cherry, ArrowLeft } from 'lucide-vue-next';
 import { Button } from '~/components/ui/button';
 import SpinControls from '~~/app/features/spin/ui/SpinControls.vue';
