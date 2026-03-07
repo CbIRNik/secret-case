@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secret-set-app
+  labels:
+    app: secret-set
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: secret-set
+  template:
+    metadata:
+      labels:
+        app: secret-set
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/your-org/secret-set:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: NUXT_HOST
+              value: "0.0.0.0"
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: secret-set-svc
+spec:
+  selector:
+    app: secret-set
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: ClusterIP
