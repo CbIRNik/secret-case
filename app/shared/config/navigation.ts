@@ -2,35 +2,35 @@ export type AppNavRole = "BUYER" | "SELLER" | "MODERATOR" | "ADMIN"
 
 export type AppNavLink = {
   to: string
-  label: string
+  labelKey: string
   requiresAuth?: boolean
   roles?: AppNavRole[]
 }
 
 export const appNavLinks: AppNavLink[] = [
-  { to: "/", label: "Catalog" },
+  { to: "/", labelKey: "nav.catalog" },
   {
     to: "/spin/compose",
-    label: "Spin",
+    labelKey: "nav.spin",
     requiresAuth: true,
     roles: ["BUYER", "ADMIN"],
   },
-  { to: "/profile/history", label: "History", requiresAuth: true },
+  { to: "/profile/history", labelKey: "nav.history", requiresAuth: true },
   {
     to: "/seller/catalog",
-    label: "Seller",
+    labelKey: "nav.seller",
     requiresAuth: true,
     roles: ["SELLER", "ADMIN"],
   },
   {
     to: "/moderation/catalog",
-    label: "Moderation",
+    labelKey: "nav.moderation",
     requiresAuth: true,
     roles: ["MODERATOR", "ADMIN"],
   },
   {
-    to: "/admin/settings",
-    label: "Settings",
+    to: "/admin/dashboard",
+    labelKey: "nav.settings",
     requiresAuth: true,
     roles: ["ADMIN"],
   },

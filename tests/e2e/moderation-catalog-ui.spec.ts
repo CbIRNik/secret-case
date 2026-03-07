@@ -16,4 +16,34 @@ test.describe("Moderation catalog UI", () => {
       page.getByRole("heading", { name: "Catalog moderation" }),
     ).toBeVisible()
   })
+
+  test("moderator can approve change request from queue tab", async ({
+    page,
+    request,
+  }) => {
+    await request.get(
+      "/api/v1/auth/mock-login?provider=google&role=SELLER&returnTo=/",
+      { maxRedirects: 0 },
+    )
+    const createResponse = await request.post("/api/v1/catalog/products", {
+      data: { title: "UI Change Request Product", priceMinor: 1111 },
+    })
+    const created = await createResponse.json()
+    await request.post("/api/v1/catalog/change-requests", {
+      data: {
+        productId: created.item.id,
+        title: "UI Change Request Product Updated",
+      },
+    })
+
+    await page.goto(
+      "/api/v1/auth/mock-login?provider=google&role=MODERATOR&returnTo=/moderation/catalog",
+    )
+    await page.waitForURL("**/moderation/catalog")
+    await page.getByRole("tab", { name: "Change requests" }).click()
+    const approveButton = page.locator('[data-testid^=\"change-request-approve-\"]').first()
+    await expect(approveButton).toBeVisible({ timeout: 15000 })
+    await approveButton.click()
+    await expect(approveButton).toHaveCount(0)
+  })
 })

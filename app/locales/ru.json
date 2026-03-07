@@ -1,0 +1,83 @@
+{
+  "common": {
+    "appName": "SpinBerry",
+    "retry": "Повторить",
+    "loading": "Загрузка...",
+    "close": "Закрыть"
+  },
+  "a11y": {
+    "skipToContent": "Перейти к основному контенту",
+    "closeNotification": "Закрыть уведомление",
+    "bottomNavigation": "Нижняя навигация"
+  },
+  "nav": {
+    "catalog": "Каталог",
+    "spin": "Спин",
+    "history": "История",
+    "seller": "Продавец",
+    "moderation": "Модерация",
+    "settings": "Настройки",
+    "signIn": "Войти",
+    "profile": "Профиль",
+    "logout": "Выйти",
+    "spinHistory": "История спинов",
+    "adminSettings": "Админ-настройки"
+  },
+  "footer": {
+    "quickLinks": "Быстрые ссылки",
+    "features": "Возможности",
+    "builtWith": "Стек",
+    "rights": "Все права защищены.",
+    "demo": "Демо-проект для учебных целей."
+  },
+  "toast": {
+    "requestFailed": "Запрос не выполнен",
+    "offline": "Оффлайн режим",
+    "offlineDesc": "Связь потеряна. Можно работать с кэшем страниц.",
+    "online": "Соединение восстановлено"
+  },
+  "seo": {
+    "defaultTitle": "Честные спины кейсов",
+    "defaultDescription": "Соберите кейс, посчитайте цену и крутите с прозрачной вероятностью 1/N.",
+    "route": {
+      "home": "Каталог",
+      "spin": "Конструктор кейса",
+      "profile": "Профиль",
+      "history": "История спинов",
+      "redeem": "Погашение промокода",
+      "issue": "Выдача подарочных кодов",
+      "seller": "Каталог продавца",
+      "moderation": "Модерация каталога",
+      "admin": "Админ-настройки"
+    }
+  },
+  "spin": {
+    "summary": "Сводка спина",
+    "equalOdds": "Равные шансы",
+    "selected": "Выбрано",
+    "activeItems": "Активные позиции",
+    "promoCode": "Промокод",
+    "giftCode": "Подарочный код",
+    "promoPlaceholder": "Введите промокод",
+    "giftPlaceholder": "Введите код",
+    "calculatePrice": "Рассчитать цену",
+    "probability": "Вероятность",
+    "avgPrice": "Средняя цена",
+    "commission": "Комиссия",
+    "discount": "Скидка",
+    "total": "Итого",
+    "errorTitle": "Ошибка",
+    "emptyTitle": "Нет выбранных товаров",
+    "emptyDescription": "Добавьте хотя бы один товар в кейс.",
+    "spinNow": "Крутить",
+    "spinning": "Крутим...",
+    "findingPrize": "Подбираем ваш приз...",
+    "resultTitle": "Вы выиграли:",
+    "odds": "Шанс",
+    "recorded": "Результаты записываются с idempotency-ключом для проверки.",
+    "retryQuote": "Повторить расчёт",
+    "retrySpin": "Повторить спин",
+    "offlineTitle": "Нет соединения",
+    "offlineDescription": "Подключитесь к сети для расчёта и выполнения спина."
+  }
+}

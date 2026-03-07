@@ -1,10 +1,12 @@
 import { createError, getRouterParam, readBody } from 'h3';
 import { requireSellerRole } from '~~/server/lib/m1-auth';
 import { findCatalogProductById, updateCatalogProduct } from '~~/server/lib/m1-catalog';
+import { sanitizeProductImageUrls, syncProductImagesIfPrisma } from '~~/server/lib/product-images';
 
 interface Body {
   title?: string;
   priceMinor?: number;
+  imageUrls?: string[];
 }
 
 export default defineEventHandler(async (event) => {
@@ -24,7 +26,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody<Body>(event);
-  if (body.title === undefined && body.priceMinor === undefined) {
+  if (body.title === undefined && body.priceMinor === undefined && body.imageUrls === undefined) {
     throw createError({ statusCode: 422, statusMessage: 'At least one field must be provided' });
   }
 
@@ -40,14 +42,21 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const imageUrls = body.imageUrls !== undefined ? sanitizeProductImageUrls(body.imageUrls) : undefined;
+
   const updated = updateCatalogProduct({
     id: productId,
     title,
     priceMinor: body.priceMinor !== undefined ? Math.round(Number(body.priceMinor)) : undefined,
+    imageUrls,
   });
 
   if (!updated) {
     throw createError({ statusCode: 404, statusMessage: 'Product not found' });
+  }
+
+  if (imageUrls !== undefined) {
+    await syncProductImagesIfPrisma(event, productId, imageUrls);
   }
 
   return {

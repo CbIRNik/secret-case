@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: secret-set-config
+  labels:
+    app: secret-set
+data:
+  NODE_ENV: production
+  NUXT_HOST: 0.0.0.0
+  NUXT_PORT: "3000"
+  STORAGE_PROVIDER: local
+  STORAGE_LOCAL_DIR: .data/uploads

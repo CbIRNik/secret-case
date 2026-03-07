@@ -1,5 +1,14 @@
 import type { CatalogProduct } from '../m1-catalog';
-import type { IdempotencyRecord, Session, SpinRecord, User, Wallet, WalletEntry, WalletTopup } from '../m1-types';
+import type {
+  IdempotencyRecord,
+  NotificationRecord,
+  Session,
+  SpinRecord,
+  User,
+  Wallet,
+  WalletEntry,
+  WalletTopup,
+} from '../m1-types';
 
 export interface CreateUserInput {
   email: string;
@@ -12,6 +21,7 @@ export interface CreateTopupInput {
   userId: string;
   amountMoneyMinor: number;
   currency: string;
+  provider: string;
   idempotencyKey: string;
   rate: number;
 }
@@ -30,6 +40,8 @@ export interface PushSpinInput {
   oddsN: number;
   finalPriceBerries: number;
   winningItem: CatalogProduct;
+  type?: 'MANUAL' | 'GROUP';
+  groupDrawId?: string;
 }
 
 export interface PromoRecord {
@@ -51,10 +63,30 @@ export interface GiftRecord {
   createdAt: string;
 }
 
+export interface CreateNotificationInput {
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface CreateAuditLogInput {
+  userId?: string | null
+  action: string
+  entityType?: string | null
+  entityId?: string | null
+  diff?: Record<string, unknown> | null
+  ip?: string | null
+  requestId?: string | null
+}
+
 export interface PersistenceRepository {
   createUser(input: CreateUserInput): Promise<User>;
   findUserById(userId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
+  listUsers(): Promise<User[]>;
+  blockUser(userId: string): Promise<User | null>;
 
   createSession(userId: string): Promise<Session>;
   findSession(token: string): Promise<Session | null>;
@@ -66,6 +98,18 @@ export interface PersistenceRepository {
   createTopup(input: CreateTopupInput): Promise<WalletTopup>;
   findTopup(topupId: string): Promise<WalletTopup | null>;
   commitTopup(topupId: string): Promise<WalletTopup>;
+  setTopupPaymentContext(topupId: string, input: { provider: string; providerPaymentId: string; status?: WalletTopup['status'] }): Promise<WalletTopup>;
+  updateTopupStatus(topupId: string, status: WalletTopup['status']): Promise<WalletTopup>;
+  listUserTopups(userId: string, input: { createdAfter?: string; statuses?: WalletTopup['status'][] }): Promise<WalletTopup[]>;
+  sumUserTopupsAmountMoneyMinor(
+    userId: string,
+    input: {
+      createdAfter: string;
+      createdBefore?: string;
+      statuses?: WalletTopup['status'][];
+    },
+  ): Promise<number>;
+  listStaleTopups(input: { createdBefore: string; statuses: WalletTopup['status'][] }): Promise<WalletTopup[]>;
 
   getIdempotency(route: string, userId: string, key: string): Promise<IdempotencyRecord | null>;
   saveIdempotency(record: IdempotencyRecord): Promise<void>;
@@ -86,4 +130,11 @@ export interface PersistenceRepository {
   }): Promise<GiftRecord>;
   hasGiftRedemption(code: string, userId: string): Promise<boolean>;
   markGiftRedeemed(code: string, userId: string): Promise<void>;
+
+  createNotification(input: CreateNotificationInput): Promise<NotificationRecord>;
+  listNotifications(userId: string, options?: { unreadOnly?: boolean; limit?: number }): Promise<NotificationRecord[]>;
+  markNotificationAsRead(userId: string, notificationId: string): Promise<NotificationRecord | null>;
+  getUnreadNotificationsCount(userId: string): Promise<number>;
+
+  createAuditLog(input: CreateAuditLogInput): Promise<void>;
 }

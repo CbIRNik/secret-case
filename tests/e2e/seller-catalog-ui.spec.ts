@@ -26,4 +26,21 @@ test.describe("Seller catalog UI", () => {
       await expect(page.getByTestId("seller-product-row").first()).toBeVisible()
     }
   })
+
+  test("seller can search and add WB product", async ({ page }) => {
+    await page.goto(
+      "/api/v1/auth/mock-login?provider=google&role=SELLER&returnTo=/seller/catalog",
+    )
+    await page.waitForURL("**/seller/catalog")
+
+    await page.getByTestId("seller-wb-open-search").click()
+    await page.getByTestId("seller-wb-query").fill("наушники")
+    await page.getByTestId("seller-wb-search").click()
+    await page.getByTestId("seller-wb-add-1001").click()
+
+    await expect(page.getByTestId("seller-product-row").first()).toContainText(
+      "WB Наушники Blaze Pro",
+    )
+    await expect(page.getByTestId("seller-product-source-0")).toHaveText("WB")
+  })
 })

@@ -1,26 +1,20 @@
-import { createError, readBody } from 'h3';
+import { z } from 'zod';
 import { createGiftCode } from '~~/server/lib/m1-discounts';
 import { requireSellerRole } from '~~/server/lib/m1-auth';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
-
-interface Body {
-  maxUses: number;
-  discountBerries: number;
-  ttlHours?: number;
-}
+import { readValidatedBody } from '~~/server/lib/validation';
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
   const user = await requireSellerRole(event);
-  const body = await readBody<Body>(event);
-
-  if (!Number.isInteger(body.maxUses) || body.maxUses <= 0) {
-    throw createError({ statusCode: 400, statusMessage: 'maxUses must be positive integer' });
-  }
-
-  if (!Number.isInteger(body.discountBerries) || body.discountBerries <= 0) {
-    throw createError({ statusCode: 400, statusMessage: 'discountBerries must be positive integer' });
-  }
+  const body = await readValidatedBody(
+    event,
+    z.object({
+      maxUses: z.number().int().positive().max(100_000),
+      discountBerries: z.number().int().positive().max(1_000_000_000),
+      ttlHours: z.number().int().positive().max(24 * 365).optional(),
+    }),
+  );
 
   return createGiftCode({
     repository,

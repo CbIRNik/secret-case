@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: secret-set-db-backup
+spec:
+  schedule: "0 */6 * * *"
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-backup
+              image: postgres:16-alpine
+              command:
+                - sh
+                - -lc
+                - |
+                  mkdir -p /backups
+                  pg_dump "$DATABASE_URL" | gzip > /backups/secret-set-$(date +%Y%m%d-%H%M%S).sql.gz
+              envFrom:
+                - secretRef:
+                    name: secret-set-secrets
+              volumeMounts:
+                - name: backup-storage
+                  mountPath: /backups
+          volumes:
+            - name: backup-storage
+              persistentVolumeClaim:
+                claimName: secret-set-backup-pvc

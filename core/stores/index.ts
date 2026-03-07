@@ -2,6 +2,10 @@ import { defineStore } from "pinia"
 import {
   createMvpApi,
   type GiftCodeResponse,
+  type GroupDrawDetailDto,
+  type GroupDrawListItemDto,
+  type NotificationDto,
+  type ProductChangeRequestModerationDto,
   type ProductDto,
   type SpinHistoryRowDto,
   type SpinQuoteResponse,
@@ -18,17 +22,180 @@ export const useSessionStore = defineStore("session", () => {
   const api = createMvpApi(resolveApiFetcher())
   const SESSION_CACHE_TTL_MS = 30_000
   const UNAUTH_CACHE_TTL_MS = 2_000
+  type TopupState =
+    | "idle"
+    | "creating"
+    | "awaiting_redirect"
+    | "redirecting"
+    | "confirming"
+    | "processing"
+    | "done"
+    | "failed"
+    | "canceled"
 
   const user = ref<UserDto | null>(null)
   const wallet = ref<WalletDto | null>(null)
   const authError = ref<string | null>(null)
-  const topupState = ref<"idle" | "creating" | "confirming" | "done">("idle")
+  const topupState = ref<TopupState>("idle")
+  const topupError = ref<string | null>(null)
+  const topupProvider = ref<string | null>(null)
+  const activeTopupId = ref<string | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
   const lastLoadedAt = ref(0)
   let refreshPromise: Promise<boolean> | null = null
 
   const isAuthenticated = computed(() => Boolean(user.value))
+  const topupBusy = computed(() =>
+    [
+      "creating",
+      "awaiting_redirect",
+      "redirecting",
+      "confirming",
+      "processing",
+    ].includes(topupState.value),
+  )
+
+  function normalizePaymentStatus(status?: string | null) {
+    if (!status) {
+      return "unknown"
+    }
+
+    return status.toLowerCase().replace(/[\s-]/g, "_")
+  }
+
+  async function confirmTopupFlow(topupId: string) {
+    topupState.value = "confirming"
+    const response = await api.wallet.confirmTopup(
+      topupId,
+      makeIdempotencyKey("topup_confirm"),
+    )
+    wallet.value = response.wallet
+    topupProvider.value = response.topup.provider ?? topupProvider.value
+    topupState.value = "done"
+    topupError.value = null
+    lastLoadedAt.value = Date.now()
+    return response
+  }
+
+  async function startTopupFlow(amountMoneyMinor: number) {
+    if (!wallet.value) {
+      throw new Error("User is not authenticated")
+    }
+
+    topupError.value = null
+    topupProvider.value = null
+    topupState.value = "creating"
+    const idempotencyKey = makeIdempotencyKey("topup")
+
+    try {
+      const response = await api.wallet.createTopup(
+        { amountMoneyMinor, currency: "RUB" },
+        idempotencyKey,
+      )
+
+      const topupId = response.topup.id
+      activeTopupId.value = topupId
+      const provider =
+        response.paymentIntent?.provider ?? response.topup.provider ?? null
+      topupProvider.value = provider
+      const paymentStatus = normalizePaymentStatus(
+        response.paymentIntent?.status ?? response.topup.status,
+      )
+
+      if (response.paymentIntent?.redirectUrl) {
+        topupState.value = "awaiting_redirect"
+        return {
+          action: "redirect" as const,
+          topupId,
+          provider,
+          redirectUrl: response.paymentIntent.redirectUrl,
+        }
+      }
+
+      if (
+        paymentStatus === "requires_confirmation" ||
+        paymentStatus === "requires_action" ||
+        paymentStatus === "created" ||
+        paymentStatus === "pending" ||
+        paymentStatus === "unknown"
+      ) {
+        if (provider === "mock") {
+          await confirmTopupFlow(topupId)
+          return { action: "confirmed" as const, topupId, provider }
+        }
+        topupState.value = "processing"
+        return { action: "pending" as const, topupId, provider }
+      }
+
+      if (paymentStatus === "succeeded") {
+        topupState.value = "done"
+        await refreshMe(true)
+        return { action: "completed" as const, topupId, provider }
+      }
+
+      if (paymentStatus === "failed") {
+        topupState.value = "failed"
+        return { action: "failed" as const, topupId, provider }
+      }
+
+      if (paymentStatus === "canceled") {
+        topupState.value = "canceled"
+        return { action: "canceled" as const, topupId, provider }
+      }
+
+      topupState.value = "processing"
+      return { action: "pending" as const, topupId, provider }
+    } catch (error) {
+      topupState.value = "failed"
+      topupError.value = (error as Error).message
+      throw error
+    }
+  }
+
+  async function handleTopupReturn(params: {
+    topupId?: string
+    paymentStatus?: string | null
+    provider?: string | null
+  }) {
+    const topupId = params.topupId?.trim()
+    if (!topupId) {
+      return false
+    }
+
+    activeTopupId.value = topupId
+    topupProvider.value = params.provider ?? topupProvider.value
+    topupError.value = null
+
+    const paymentStatus = normalizePaymentStatus(params.paymentStatus)
+    if (paymentStatus === "failed") {
+      topupState.value = "failed"
+      return true
+    }
+
+    if (paymentStatus === "canceled") {
+      topupState.value = "canceled"
+      return true
+    }
+
+    if (paymentStatus === "succeeded") {
+      topupState.value = "done"
+      await refreshMe(true)
+      return true
+    }
+
+    if ((params.provider ?? topupProvider.value) === "mock") {
+      await confirmTopupFlow(topupId)
+      return true
+    }
+
+    topupState.value = "processing"
+    return true
+  }
+
+  function markTopupRedirecting() {
+    topupState.value = "redirecting"
+  }
 
   async function refreshMe(force = false) {
     if (!force && refreshPromise) {
@@ -85,21 +252,7 @@ export const useSessionStore = defineStore("session", () => {
   }
 
   async function mockTopup(amountMoneyMinor: number) {
-    if (!wallet.value) {
-      throw new Error("User is not authenticated")
-    }
-
-    topupState.value = "creating"
-    const idempotencyKey = makeIdempotencyKey("topup")
-    const topup = await api.wallet.createTopup(
-      { amountMoneyMinor, currency: "RUB" },
-      idempotencyKey,
-    )
-
-    topupState.value = "confirming"
-    await api.wallet.confirmTopup(topup.topup.id, `${idempotencyKey}_confirm`)
-    topupState.value = "done"
-    await refreshMe()
+    return startTopupFlow(amountMoneyMinor)
   }
 
   return {
@@ -107,12 +260,19 @@ export const useSessionStore = defineStore("session", () => {
     wallet,
     authError,
     topupState,
+    topupBusy,
+    topupError,
+    topupProvider,
+    activeTopupId,
     isAuthenticated,
     initialized,
     loading,
     refreshMe,
     ensureSessionLoaded,
     ensureAuthenticated,
+    startTopupFlow,
+    handleTopupReturn,
+    markTopupRedirecting,
     mockTopup,
   }
 })
@@ -126,9 +286,11 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   const promoCode = ref("")
   const giftCode = ref("")
   const quote = ref<SpinQuoteResponse | null>(null)
+  const quoteLoading = ref(false)
   const spinning = ref(false)
   const errorText = ref<string | null>(null)
   const spinResult = ref<{ itemTitle: string; oddsN: number } | null>(null)
+  const loading = ref(false)
 
   const selectedCount = computed(() => selectedIds.value.length)
   const activeIds = computed(() => 
@@ -137,8 +299,17 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   const activeCount = computed(() => activeIds.value.length)
 
   async function loadProducts() {
-    const response = await api.catalog.products()
-    products.value = response.items
+    loading.value = true
+    errorText.value = null
+    try {
+      const response = await api.catalog.products()
+      products.value = response.items
+    } catch (error) {
+      // bubble up? keep products empty and set errorText for store consumer
+      errorText.value = (error as Error).message
+    } finally {
+      loading.value = false
+    }
   }
 
   function addToSpin(productId: string) {
@@ -167,6 +338,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     errorText.value = null
     spinResult.value = null
     quote.value = null
+    quoteLoading.value = true
 
     try {
       quote.value = await api.spins.quote({
@@ -176,6 +348,8 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
       })
     } catch (error) {
       errorText.value = (error as Error).message
+    } finally {
+      quoteLoading.value = false
     }
   }
 
@@ -217,9 +391,11 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     promoCode,
     giftCode,
     quote,
+    quoteLoading,
     spinning,
     errorText,
     spinResult,
+    loading,
     selectedCount,
     activeIds,
     activeCount,
@@ -370,6 +546,157 @@ export const useAbFlagsStore = defineStore("abFlags", () => {
   }
 })
 
+export const useGroupDrawStore = defineStore("groupDraws", () => {
+  const api = createMvpApi(resolveApiFetcher())
+
+  const items = ref<GroupDrawListItemDto[]>([])
+  const current = ref<GroupDrawDetailDto | null>(null)
+  const loading = ref(false)
+  const joining = ref(false)
+  const creating = ref(false)
+  const errorText = ref<string | null>(null)
+
+  async function refreshList(status?: string) {
+    loading.value = true
+    errorText.value = null
+    try {
+      const response = await api.groupDraws.list({ status, limit: 50 })
+      items.value = response.items
+    } catch (error) {
+      errorText.value = (error as Error).message
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function loadById(id: string) {
+    loading.value = true
+    errorText.value = null
+    try {
+      const response = await api.groupDraws.get(id)
+      current.value = response.groupDraw
+      return response.groupDraw
+    } catch (error) {
+      errorText.value = (error as Error).message
+      throw error
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function create(payload: {
+    title: string
+    minParticipants: number
+    maxParticipants?: number | null
+    scheduledAt?: string | null
+    underfillAction?: "EXTEND" | "CANCEL"
+    items: Array<{ productId: string }>
+  }) {
+    creating.value = true
+    errorText.value = null
+    try {
+      const response = await api.groupDraws.create(payload)
+      current.value = response.groupDraw
+      await refreshList()
+      return response.groupDraw
+    } catch (error) {
+      errorText.value = (error as Error).message
+      throw error
+    } finally {
+      creating.value = false
+    }
+  }
+
+  async function join(drawId: string) {
+    joining.value = true
+    errorText.value = null
+    try {
+      const response = await api.groupDraws.join(
+        drawId,
+        makeIdempotencyKey("group_draw_join"),
+      )
+      await loadById(drawId)
+      return response.entry
+    } catch (error) {
+      errorText.value = (error as Error).message
+      throw error
+    } finally {
+      joining.value = false
+    }
+  }
+
+  async function finalize(drawId: string) {
+    errorText.value = null
+    const response = await api.groupDraws.finalize(drawId)
+    current.value = response.groupDraw
+    await refreshList()
+    return response.groupDraw
+  }
+
+  return {
+    items,
+    current,
+    loading,
+    joining,
+    creating,
+    errorText,
+    refreshList,
+    loadById,
+    create,
+    join,
+    finalize,
+  }
+})
+
+export const useNotificationsStore = defineStore("notifications", () => {
+  const api = createMvpApi(resolveApiFetcher())
+  const items = ref<NotificationDto[]>([])
+  const unreadCount = ref(0)
+  const loading = ref(false)
+  const errorText = ref<string | null>(null)
+
+  async function refresh(options?: { unreadOnly?: boolean; limit?: number }) {
+    loading.value = true
+    errorText.value = null
+    try {
+      const response = await api.notifications.list({
+        unreadOnly: options?.unreadOnly,
+        limit: options?.limit ?? 20,
+      })
+      items.value = response.items
+      unreadCount.value = response.unreadCount
+    } catch (error) {
+      errorText.value = (error as Error).message
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function markRead(id: string) {
+    await api.notifications.markRead(id)
+    items.value = items.value.map((item) =>
+      item.id === id ? { ...item, read: true, readAt: new Date().toISOString() } : item,
+    )
+    unreadCount.value = Math.max(0, unreadCount.value - 1)
+  }
+
+  function reset() {
+    items.value = []
+    unreadCount.value = 0
+    errorText.value = null
+  }
+
+  return {
+    items,
+    unreadCount,
+    loading,
+    errorText,
+    refresh,
+    markRead,
+    reset,
+  }
+})
+
 export const useCatalogStore = defineStore("catalog", () => {
   const api = createMvpApi(resolveApiFetcher())
   const items = ref<ProductDto[]>([])
@@ -400,6 +727,8 @@ export const useCatalogStore = defineStore("catalog", () => {
 export const useSellerCatalogStore = defineStore("sellerCatalog", () => {
   const api = createMvpApi(resolveApiFetcher())
   const items = ref<ProductDto[]>([])
+  const wbSearchItems = ref<ProductDto[]>([])
+  const lastChangeRequestId = ref<string | null>(null)
   const busy = ref(false)
   const errorText = ref<string | null>(null)
 
@@ -416,7 +745,7 @@ export const useSellerCatalogStore = defineStore("sellerCatalog", () => {
     }
   }
 
-  async function createProduct(payload: { title: string; priceMinor: number }) {
+  async function createProduct(payload: { title: string; priceMinor: number; imageUrls?: string[] }) {
     busy.value = true
     errorText.value = null
     try {
@@ -431,7 +760,7 @@ export const useSellerCatalogStore = defineStore("sellerCatalog", () => {
 
   async function updateProduct(
     id: string,
-    payload: { title?: string; priceMinor?: number },
+    payload: { title?: string; priceMinor?: number; imageUrls?: string[] },
   ) {
     busy.value = true
     errorText.value = null
@@ -447,13 +776,84 @@ export const useSellerCatalogStore = defineStore("sellerCatalog", () => {
     }
   }
 
+  async function submitChangeRequest(
+    id: string,
+    payload: { title?: string; priceMinor?: number },
+  ) {
+    busy.value = true
+    errorText.value = null
+    lastChangeRequestId.value = null
+    try {
+      const response = await api.catalog.createChangeRequest({
+        productId: id,
+        ...payload,
+      })
+      lastChangeRequestId.value = response.item.id
+    } catch (error) {
+      errorText.value = (error as Error).message
+    } finally {
+      busy.value = false
+    }
+  }
+
+  async function searchWb(query: string) {
+    busy.value = true
+    errorText.value = null
+    try {
+      const response = await api.catalog.wbSearch(query)
+      wbSearchItems.value = response.items
+    } catch (error) {
+      errorText.value = (error as Error).message
+      wbSearchItems.value = []
+    } finally {
+      busy.value = false
+    }
+  }
+
+  async function addFromWb(wbProductId: string) {
+    busy.value = true
+    errorText.value = null
+    try {
+      const response = await api.catalog.wbAdd(wbProductId)
+      const hasItem = items.value.some((item) => item.id === response.item.id)
+      items.value = hasItem
+        ? items.value.map((item) =>
+            item.id === response.item.id ? response.item : item,
+          )
+        : [response.item, ...items.value]
+    } catch (error) {
+      errorText.value = (error as Error).message
+    } finally {
+      busy.value = false
+    }
+  }
+
+  async function syncWb() {
+    busy.value = true
+    errorText.value = null
+    try {
+      await api.catalog.wbSync()
+      await refreshMine()
+    } catch (error) {
+      errorText.value = (error as Error).message
+    } finally {
+      busy.value = false
+    }
+  }
+
   return {
     items,
+    wbSearchItems,
+    lastChangeRequestId,
     busy,
     errorText,
     refreshMine,
     createProduct,
     updateProduct,
+    submitChangeRequest,
+    searchWb,
+    addFromWb,
+    syncWb,
   }
 })
 
@@ -462,6 +862,7 @@ export const useModerationCatalogStore = defineStore(
   () => {
     const api = createMvpApi(resolveApiFetcher())
     const items = ref<ProductDto[]>([])
+    const changeRequests = ref<ProductChangeRequestModerationDto[]>([])
     const busy = ref(false)
     const errorText = ref<string | null>(null)
 
@@ -469,8 +870,12 @@ export const useModerationCatalogStore = defineStore(
       busy.value = true
       errorText.value = null
       try {
-        const response = await api.catalog.moderationProducts()
-        items.value = response.items
+        const [productsResponse, requestsResponse] = await Promise.all([
+          api.catalog.moderationProducts(),
+          api.catalog.moderationChangeRequests(),
+        ])
+        items.value = productsResponse.items
+        changeRequests.value = requestsResponse.items
       } catch (error) {
         errorText.value = (error as Error).message
       } finally {
@@ -508,13 +913,45 @@ export const useModerationCatalogStore = defineStore(
       }
     }
 
+    async function approveChangeRequest(id: string) {
+      busy.value = true
+      errorText.value = null
+      try {
+        const response = await api.catalog.approveChangeRequest(id)
+        items.value = items.value.map((item) =>
+          item.id === response.product.id ? response.product : item,
+        )
+        changeRequests.value = changeRequests.value.filter((item) => item.id !== id)
+      } catch (error) {
+        errorText.value = (error as Error).message
+      } finally {
+        busy.value = false
+      }
+    }
+
+    async function rejectChangeRequest(id: string, reason?: string) {
+      busy.value = true
+      errorText.value = null
+      try {
+        await api.catalog.rejectChangeRequest(id, { reason })
+        changeRequests.value = changeRequests.value.filter((item) => item.id !== id)
+      } catch (error) {
+        errorText.value = (error as Error).message
+      } finally {
+        busy.value = false
+      }
+    }
+
     return {
       items,
+      changeRequests,
       busy,
       errorText,
       refresh,
       blockProduct,
       unblockProduct,
+      approveChangeRequest,
+      rejectChangeRequest,
     }
   },
 )

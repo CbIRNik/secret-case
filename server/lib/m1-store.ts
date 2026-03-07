@@ -1,4 +1,5 @@
 import type {
+  AuditLogRecord,
   IdempotencyRecord,
   Session,
   SpinRecord,
@@ -19,6 +20,7 @@ type InMemoryStoreState = {
   topups: Map<string, WalletTopup>
   idempotency: Map<string, IdempotencyRecord>
   spinsByUser: Map<string, SpinRecord[]>
+  auditLogs: AuditLogRecord[]
   seq: number
 }
 
@@ -36,12 +38,26 @@ const state: InMemoryStoreState = globalThis.__sbMemoryStoreState ?? {
   topups: new Map<string, WalletTopup>(),
   idempotency: new Map<string, IdempotencyRecord>(),
   spinsByUser: new Map<string, SpinRecord[]>(),
+  auditLogs: [],
   seq: 0,
 }
 
 globalThis.__sbMemoryStoreState = state
 
 const nextId = (prefix: string) => `${prefix}_${Date.now()}_${++state.seq}`
+const MAX_BERRIES = 1_000_000_000_000
+
+function assertWalletBounds(balanceBerries: number, holdBerries: number) {
+  if (!Number.isInteger(balanceBerries) || !Number.isInteger(holdBerries)) {
+    throw new Error('Wallet values must be integers')
+  }
+  if (balanceBerries < 0 || holdBerries < 0) {
+    throw new Error('Wallet balance cannot be negative')
+  }
+  if (balanceBerries > MAX_BERRIES || holdBerries > MAX_BERRIES) {
+    throw new Error('Wallet value exceeds allowed limits')
+  }
+}
 
 export function createUser(params: {
   email: string
@@ -55,6 +71,8 @@ export function createUser(params: {
     email: params.email,
     name: params.name,
     roles: params.roles,
+    status: "ACTIVE",
+    blockedAt: null,
     createdAt: now(),
   }
 
@@ -89,6 +107,21 @@ export function findUserByEmail(email: string): User | null {
     }
   }
   return null
+}
+
+export function listUsers(): User[] {
+  return [...state.users.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export function blockUser(userId: string): User | null {
+  const user = state.users.get(userId)
+  if (!user) {
+    return null
+  }
+
+  user.status = "BLOCKED"
+  user.blockedAt = user.blockedAt ?? now()
+  return user
 }
 
 export function createSession(userId: string): Session {
@@ -126,17 +159,31 @@ export function pushWalletEntry(
   >,
 ): WalletEntry {
   const wallet = getWallet(userId)
+  assertWalletBounds(wallet.balanceBerries, wallet.holdBerries)
+
+  if (!Number.isInteger(params.amountBerries) || params.amountBerries < 0) {
+    throw new Error('amountBerries must be a non-negative integer')
+  }
   const isCredit =
     params.type === "CREDIT" ||
     params.type === "REFUND" ||
     params.type === "RELEASE"
 
   if (params.type === "HOLD") {
+    if (wallet.balanceBerries < params.amountBerries) {
+      throw new Error('Insufficient balance')
+    }
     wallet.balanceBerries -= params.amountBerries
     wallet.holdBerries += params.amountBerries
   } else if (params.type === "DEBIT") {
+    if (wallet.balanceBerries < params.amountBerries) {
+      throw new Error('Insufficient balance')
+    }
     wallet.balanceBerries -= params.amountBerries
   } else if (params.type === "RELEASE") {
+    if (wallet.holdBerries < params.amountBerries) {
+      throw new Error('Insufficient hold balance')
+    }
     wallet.holdBerries -= params.amountBerries
     wallet.balanceBerries += params.amountBerries
   } else {
@@ -144,6 +191,8 @@ export function pushWalletEntry(
       ? params.amountBerries
       : -params.amountBerries
   }
+
+  assertWalletBounds(wallet.balanceBerries, wallet.holdBerries)
 
   wallet.updatedAt = now()
 
@@ -171,6 +220,7 @@ export function createTopup(params: {
   userId: string
   amountMoneyMinor: number
   currency: string
+  provider: string
   idempotencyKey: string
   rate: number
 }): WalletTopup {
@@ -184,6 +234,8 @@ export function createTopup(params: {
     currency: params.currency,
     berriesCredited,
     rate: params.rate,
+    provider: params.provider,
+    providerPaymentId: undefined,
     idempotencyKey: params.idempotencyKey,
     status: "CREATED",
     createdAt: now(),
@@ -192,6 +244,24 @@ export function createTopup(params: {
 
   state.topups.set(topup.id, topup)
   return topup
+}
+
+const allowedTopupTransitions: Record<WalletTopup["status"], WalletTopup["status"][]> = {
+  CREATED: ["PENDING", "SUCCEEDED", "FAILED", "CANCELED"],
+  PENDING: ["SUCCEEDED", "FAILED", "CANCELED"],
+  SUCCEEDED: [],
+  FAILED: [],
+  CANCELED: [],
+}
+
+function transitionTopupStatus(topup: WalletTopup, nextStatus: WalletTopup["status"]) {
+  if (topup.status === nextStatus) return
+  const allowed = allowedTopupTransitions[topup.status]
+  if (!allowed.includes(nextStatus)) {
+    throw new Error(`Invalid topup status transition: ${topup.status} -> ${nextStatus}`)
+  }
+  topup.status = nextStatus
+  topup.updatedAt = now()
 }
 
 export function findTopup(topupId: string): WalletTopup | null {
@@ -207,9 +277,11 @@ export function commitTopup(topupId: string): WalletTopup {
   if (topup.status === "SUCCEEDED") {
     return topup
   }
+  if (topup.status === "FAILED" || topup.status === "CANCELED") {
+    throw new Error(`Cannot commit ${topup.status.toLowerCase()} topup`)
+  }
 
-  topup.status = "SUCCEEDED"
-  topup.updatedAt = now()
+  transitionTopupStatus(topup, "SUCCEEDED")
 
   pushWalletEntry(topup.userId, {
     type: "CREDIT",
@@ -224,6 +296,95 @@ export function commitTopup(topupId: string): WalletTopup {
   })
 
   return topup
+}
+
+export function setTopupPaymentContext(params: {
+  topupId: string
+  provider: string
+  providerPaymentId: string
+  status?: WalletTopup["status"]
+}): WalletTopup {
+  const topup = findTopup(params.topupId)
+  if (!topup) {
+    throw new Error("Topup not found")
+  }
+
+  topup.provider = params.provider
+  topup.providerPaymentId = params.providerPaymentId
+  transitionTopupStatus(topup, params.status ?? "PENDING")
+  return topup
+}
+
+export function updateTopupStatus(
+  topupId: string,
+  status: WalletTopup["status"],
+): WalletTopup {
+  const topup = findTopup(topupId)
+  if (!topup) {
+    throw new Error("Topup not found")
+  }
+  transitionTopupStatus(topup, status)
+  return topup
+}
+
+export function listUserTopups(
+  userId: string,
+  params: { createdAfter?: string; statuses?: WalletTopup["status"][] } = {},
+): WalletTopup[] {
+  return [...state.topups.values()]
+    .filter((topup) => topup.userId === userId)
+    .filter((topup) =>
+      params.createdAfter
+        ? new Date(topup.createdAt).getTime() >=
+          new Date(params.createdAfter).getTime()
+        : true,
+    )
+    .filter((topup) =>
+      params.statuses?.length ? params.statuses.includes(topup.status) : true,
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+}
+
+export function sumUserTopupsAmountMoneyMinor(
+  userId: string,
+  params: {
+    createdAfter: string
+    createdBefore?: string
+    statuses?: WalletTopup["status"][]
+  },
+): number {
+  const startTs = new Date(params.createdAfter).getTime()
+  const endTs = params.createdBefore
+    ? new Date(params.createdBefore).getTime()
+    : Number.POSITIVE_INFINITY
+
+  return [...state.topups.values()]
+    .filter((topup) => topup.userId === userId)
+    .filter((topup) => {
+      const createdAtTs = new Date(topup.createdAt).getTime()
+      return createdAtTs >= startTs && createdAtTs <= endTs
+    })
+    .filter((topup) =>
+      params.statuses?.length ? params.statuses.includes(topup.status) : true,
+    )
+    .reduce((sum, topup) => sum + topup.amountMoneyMinor, 0)
+}
+
+export function listStaleTopups(params: {
+  createdBefore: string
+  statuses: WalletTopup["status"][]
+}): WalletTopup[] {
+  const cutoffTs = new Date(params.createdBefore).getTime()
+  return [...state.topups.values()]
+    .filter((topup) => params.statuses.includes(topup.status))
+    .filter((topup) => new Date(topup.createdAt).getTime() < cutoffTs)
+    .sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    )
 }
 
 const idemKey = (route: string, userId: string, key: string) =>
@@ -246,6 +407,8 @@ export function saveIdempotency(record: IdempotencyRecord): void {
 
 export function pushSpin(params: {
   userId: string
+  type?: "MANUAL" | "GROUP"
+  groupDrawId?: string
   status: "COMMITTED"
   oddsN: number
   finalPriceBerries: number
@@ -254,6 +417,8 @@ export function pushSpin(params: {
   const spin: SpinRecord = {
     id: nextId("spin"),
     userId: params.userId,
+    type: params.type ?? "MANUAL",
+    groupDrawId: params.groupDrawId,
     status: params.status,
     oddsN: params.oddsN,
     finalPriceBerries: params.finalPriceBerries,
@@ -275,4 +440,29 @@ export function pushSpin(params: {
 
 export function listSpins(userId: string): SpinRecord[] {
   return state.spinsByUser.get(userId) ?? []
+}
+
+export function createAuditLog(params: {
+  userId?: string | null
+  action: string
+  entityType?: string | null
+  entityId?: string | null
+  diff?: Record<string, unknown> | null
+  ip?: string | null
+  requestId?: string | null
+}): AuditLogRecord {
+  const record: AuditLogRecord = {
+    id: nextId("audit"),
+    userId: params.userId ?? null,
+    action: params.action,
+    entityType: params.entityType ?? null,
+    entityId: params.entityId ?? null,
+    diff: params.diff ?? null,
+    ip: params.ip ?? null,
+    requestId: params.requestId ?? null,
+    createdAt: now(),
+  }
+
+  state.auditLogs.unshift(record)
+  return record
 }

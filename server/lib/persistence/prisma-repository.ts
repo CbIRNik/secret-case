@@ -12,15 +12,41 @@ import {
 } from '@prisma/client';
 import { getPrismaClient } from './prisma-client';
 import type {
+  CreateAuditLogInput,
+  CreateNotificationInput,
   CreateTopupInput,
   CreateUserInput,
   PersistenceRepository,
   PushSpinInput,
   PushWalletEntryInput,
 } from './contract';
-import type { IdempotencyRecord, Session, SpinRecord, User, Wallet, WalletEntry, WalletTopup } from '../m1-types';
+import type {
+  IdempotencyRecord,
+  NotificationRecord,
+  Session,
+  SpinRecord,
+  User,
+  Wallet,
+  WalletEntry,
+  WalletTopup,
+} from '../m1-types';
 
 const now = () => new Date();
+const allowedTopupTransitions: Record<WalletTopup['status'], WalletTopup['status'][]> = {
+  CREATED: ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELED'],
+  PENDING: ['SUCCEEDED', 'FAILED', 'CANCELED'],
+  SUCCEEDED: [],
+  FAILED: [],
+  CANCELED: [],
+};
+
+function ensureTopupTransition(from: WalletTopup['status'], to: WalletTopup['status']) {
+  if (from === to) return;
+  const allowed = allowedTopupTransitions[from];
+  if (!allowed.includes(to)) {
+    throw createError({ statusCode: 409, statusMessage: `Invalid topup status transition: ${from} -> ${to}` });
+  }
+}
 
 function mapRoles(roles: { role: Role }[]): User['roles'] {
   return roles.map((x) => x.role) as User['roles'];
@@ -30,6 +56,8 @@ function mapUser(user: {
   id: string;
   email: string | null;
   name: string | null;
+  status: UserStatus;
+  blockedAt: Date | null;
   roles: { role: Role }[];
   createdAt: Date;
 }): User {
@@ -38,6 +66,8 @@ function mapUser(user: {
     email: user.email ?? '',
     name: user.name ?? 'User',
     roles: mapRoles(user.roles),
+    status: user.status,
+    blockedAt: user.blockedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -62,6 +92,8 @@ function mapTopup(topup: {
   amountMoneyMinor: number;
   moneyCurrency: string;
   berriesCredited: number;
+  provider: string;
+  providerPaymentId: string | null;
   rate: Prisma.Decimal;
   idempotencyKey: string;
   status: string;
@@ -75,6 +107,8 @@ function mapTopup(topup: {
     currency: topup.moneyCurrency,
     berriesCredited: topup.berriesCredited,
     rate: Number(topup.rate),
+    provider: topup.provider,
+    providerPaymentId: topup.providerPaymentId ?? undefined,
     idempotencyKey: topup.idempotencyKey,
     status: topup.status as WalletTopup['status'],
     createdAt: topup.createdAt.toISOString(),
@@ -108,6 +142,29 @@ function mapEntry(entry: {
   };
 }
 
+function mapNotification(row: {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  metadata: Prisma.JsonValue | null;
+  readAt: Date | null;
+  createdAt: Date;
+}): NotificationRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    metadata: (row.metadata ?? undefined) as Record<string, unknown> | undefined,
+    read: Boolean(row.readAt),
+    readAt: row.readAt ? row.readAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
 function requireWallet(wallet: { id: string; balanceBerries: number; holdBerries: number } | null, userId: string) {
   if (!wallet) {
     throw createError({ statusCode: 404, statusMessage: `Wallet not found for ${userId}` });
@@ -129,25 +186,48 @@ function isDateActive(startsAt: Date | null, expiresAt: Date | null) {
 }
 
 function applyWalletBalance(wallet: { balanceBerries: number; holdBerries: number }, input: PushWalletEntryInput) {
+  const MAX_BERRIES = 1_000_000_000_000; // 1e12
+  function checkSafe(n: number, name: string) {
+    if (!Number.isInteger(n) || !Number.isFinite(n)) throw createError({ statusCode: 400, statusMessage: `${name} must be integer` });
+    if (Math.abs(n) > MAX_BERRIES) throw createError({ statusCode: 400, statusMessage: `${name} exceeds allowed limits` });
+  }
+
+  // validate inputs
+  if (!Number.isInteger(input.amountBerries) || input.amountBerries < 0) {
+    throw createError({ statusCode: 400, statusMessage: 'amountBerries must be a non-negative integer' });
+  }
+
+  checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
+  checkSafe(wallet.holdBerries, 'wallet.holdBerries');
+
   if (input.type === 'HOLD') {
+    if (wallet.balanceBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
     wallet.balanceBerries -= input.amountBerries;
     wallet.holdBerries += input.amountBerries;
+    checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
+    checkSafe(wallet.holdBerries, 'wallet.holdBerries');
     return;
   }
 
   if (input.type === 'DEBIT') {
+    if (wallet.balanceBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
     wallet.balanceBerries -= input.amountBerries;
+    checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
     return;
   }
 
   if (input.type === 'RELEASE') {
+    if (wallet.holdBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient hold balance' });
     wallet.holdBerries -= input.amountBerries;
     wallet.balanceBerries += input.amountBerries;
+    checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
+    checkSafe(wallet.holdBerries, 'wallet.holdBerries');
     return;
   }
 
   const isCredit = input.type === 'CREDIT' || input.type === 'REFUND';
   wallet.balanceBerries += isCredit ? input.amountBerries : -input.amountBerries;
+  checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
 }
 
 async function createWalletEntryTx(
@@ -155,19 +235,30 @@ async function createWalletEntryTx(
   userId: string,
   input: PushWalletEntryInput,
 ): Promise<WalletEntry> {
-  const wallet = requireWallet(
-    await tx.wallet.findUnique({
-      where: { userId },
-      select: { id: true, balanceBerries: true, holdBerries: true },
-    }),
-    userId,
+  const [lockedWallet] = await tx.$queryRaw<Array<{ id: string; balanceBerries: number; holdBerries: number }>>(
+    Prisma.sql`SELECT "id", "balanceBerries", "holdBerries" FROM "Wallet" WHERE "userId" = ${userId} FOR UPDATE`,
   );
+  const wallet = requireWallet(lockedWallet ?? null, userId);
 
   const next = {
     balanceBerries: wallet.balanceBerries,
     holdBerries: wallet.holdBerries,
   };
   applyWalletBalance(next, input);
+
+  // Final safety checks before persisting
+  if (!Number.isInteger(next.balanceBerries) || !Number.isFinite(next.balanceBerries)) {
+    throw createError({ statusCode: 500, statusMessage: 'Internal: invalid balance computed' });
+  }
+  if (next.balanceBerries < 0) {
+    throw createError({ statusCode: 422, statusMessage: 'Operation would result in negative balance' });
+  }
+  if (!Number.isInteger(next.holdBerries) || !Number.isFinite(next.holdBerries)) {
+    throw createError({ statusCode: 500, statusMessage: 'Internal: invalid hold balance computed' });
+  }
+  if (next.holdBerries < 0) {
+    throw createError({ statusCode: 422, statusMessage: 'Operation would result in negative hold balance' });
+  }
 
   await tx.wallet.update({
     where: { id: wallet.id },
@@ -261,6 +352,35 @@ export const prismaRepository: PersistenceRepository = {
       .then((user) => (user ? mapUser(user) : null));
   },
 
+  listUsers: () => {
+    const prisma = getPrismaClient();
+    return prisma.user
+      .findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          roles: { select: { role: true } },
+        },
+      })
+      .then((users) => users.map(mapUser));
+  },
+
+  blockUser: async (userId: string) => {
+    const prisma = getPrismaClient();
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        status: UserStatus.BLOCKED,
+        blockedAt: now(),
+      },
+      include: {
+        roles: { select: { role: true } },
+      },
+    }).catch(() => null);
+
+    return user ? mapUser(user) : null;
+  },
+
   createSession: (userId: string) => {
     const prisma = getPrismaClient();
     const token = `sess_${randomUUID()}`;
@@ -334,7 +454,7 @@ export const prismaRepository: PersistenceRepository = {
           moneyCurrency: input.currency as 'RUB' | 'USD' | 'EUR',
           rate: input.rate,
           berriesCredited,
-          provider: 'mock',
+          provider: input.provider,
           idempotencyKey: input.idempotencyKey,
           status: 'CREATED',
         },
@@ -358,6 +478,9 @@ export const prismaRepository: PersistenceRepository = {
       if (topup.status === 'SUCCEEDED') {
         return mapTopup(topup);
       }
+      if (topup.status === 'FAILED' || topup.status === 'CANCELED') {
+        throw createError({ statusCode: 409, statusMessage: `Cannot commit ${topup.status.toLowerCase()} topup` });
+      }
 
       const committed = await tx.walletTopup.update({
         where: { id: topupId },
@@ -380,6 +503,122 @@ export const prismaRepository: PersistenceRepository = {
 
       return mapTopup(committed);
     });
+  },
+
+  setTopupPaymentContext: (topupId, input) => {
+    const prisma = getPrismaClient();
+    return prisma.$transaction(async (tx) => {
+      const topup = await tx.walletTopup.findUnique({ where: { id: topupId } });
+      if (!topup) {
+        throw createError({ statusCode: 404, statusMessage: 'Topup not found' });
+      }
+
+      const nextStatus = (input.status ?? 'PENDING') as WalletTopup['status'];
+      ensureTopupTransition(topup.status as WalletTopup['status'], nextStatus);
+
+      const updated = await tx.walletTopup.update({
+        where: { id: topupId },
+        data: {
+          provider: input.provider,
+          providerPaymentId: input.providerPaymentId,
+          status: nextStatus as 'CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED',
+        },
+      });
+
+      return mapTopup(updated);
+    });
+  },
+
+  updateTopupStatus: (topupId, status) => {
+    const prisma = getPrismaClient();
+    return prisma.$transaction(async (tx) => {
+      const topup = await tx.walletTopup.findUnique({ where: { id: topupId } });
+      if (!topup) {
+        throw createError({ statusCode: 404, statusMessage: 'Topup not found' });
+      }
+
+      ensureTopupTransition(topup.status as WalletTopup['status'], status);
+      const updated = await tx.walletTopup.update({
+        where: { id: topupId },
+        data: {
+          status: status as 'CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED',
+        },
+      });
+
+      return mapTopup(updated);
+    });
+  },
+
+  listUserTopups: (userId, input) => {
+    const prisma = getPrismaClient();
+    return prisma.walletTopup
+      .findMany({
+        where: {
+          userId,
+          ...(input?.createdAfter
+            ? {
+                createdAt: {
+                  gte: new Date(input.createdAfter),
+                },
+              }
+            : {}),
+          ...(input?.statuses?.length
+            ? {
+                status: {
+                  in: input.statuses as ('CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED')[],
+                },
+              }
+            : {}),
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      })
+      .then((rows) => rows.map(mapTopup));
+  },
+
+  sumUserTopupsAmountMoneyMinor: (userId, input) => {
+    const prisma = getPrismaClient();
+    return prisma.walletTopup
+      .aggregate({
+        where: {
+          userId,
+          createdAt: {
+            gte: new Date(input.createdAfter),
+            ...(input.createdBefore ? { lte: new Date(input.createdBefore) } : {}),
+          },
+          ...(input.statuses?.length
+            ? {
+                status: {
+                  in: input.statuses as ('CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED')[],
+                },
+              }
+            : {}),
+        },
+        _sum: {
+          amountMoneyMinor: true,
+        },
+      })
+      .then((result) => result._sum.amountMoneyMinor ?? 0);
+  },
+
+  listStaleTopups: (input) => {
+    const prisma = getPrismaClient();
+    return prisma.walletTopup
+      .findMany({
+        where: {
+          createdAt: {
+            lt: new Date(input.createdBefore),
+          },
+          status: {
+            in: input.statuses as ('CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED')[],
+          },
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      })
+      .then((rows) => rows.map(mapTopup));
   },
 
   getIdempotency: (route: string, userId: string, key: string) => {
@@ -637,11 +876,12 @@ export const prismaRepository: PersistenceRepository = {
       const spin = await tx.spin.create({
         data: {
           userId: input.userId,
-          type: SpinType.MANUAL,
+          type: (input.type ?? 'MANUAL') as SpinType,
           status: SpinStatus.COMMITTED,
           oddsN: input.oddsN,
           priceBerries: input.finalPriceBerries,
           commissionBerries: 0,
+          groupDrawId: input.groupDrawId,
           idempotencyKey: `spin_${randomUUID()}`,
           committedAt: now(),
         },
@@ -683,10 +923,12 @@ export const prismaRepository: PersistenceRepository = {
         },
       });
 
-      return {
-        id: spin.id,
-        userId: input.userId,
-        status: 'COMMITTED',
+        return {
+          id: spin.id,
+          userId: input.userId,
+          type: (input.type ?? 'MANUAL') as 'MANUAL' | 'GROUP',
+          groupDrawId: input.groupDrawId,
+          status: 'COMMITTED',
         oddsN: input.oddsN,
         finalPriceBerries: input.finalPriceBerries,
         winningItem: {
@@ -714,6 +956,8 @@ export const prismaRepository: PersistenceRepository = {
         rows.map((row) => ({
           id: row.id,
           userId: row.userId,
+          type: row.type as 'MANUAL' | 'GROUP',
+          groupDrawId: row.groupDrawId ?? undefined,
           status: row.status as 'COMMITTED',
           oddsN: row.oddsN,
           finalPriceBerries: row.priceBerries,
@@ -726,5 +970,75 @@ export const prismaRepository: PersistenceRepository = {
           createdAt: row.createdAt.toISOString(),
         })),
       );
+  },
+
+  createNotification: async (input: CreateNotificationInput) => {
+    const prisma = getPrismaClient();
+    const row = await prisma.notification.create({
+      data: {
+        userId: input.userId,
+        type: input.type,
+        title: input.title,
+        body: input.body,
+        metadata: (input.metadata ?? null) as Prisma.InputJsonValue | Prisma.JsonNull,
+      },
+    });
+    return mapNotification(row);
+  },
+
+  listNotifications: async (userId: string, options) => {
+    const prisma = getPrismaClient();
+    const rows = await prisma.notification.findMany({
+      where: {
+        userId,
+        ...(options?.unreadOnly ? { readAt: null } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: options?.limit && options.limit > 0 ? options.limit : 20,
+    });
+    return rows.map(mapNotification);
+  },
+
+  markNotificationAsRead: async (userId: string, notificationId: string) => {
+    const prisma = getPrismaClient();
+    const row = await prisma.notification.findFirst({
+      where: { id: notificationId, userId },
+    });
+    if (!row) {
+      return null;
+    }
+    if (row.readAt) {
+      return mapNotification(row);
+    }
+    const updated = await prisma.notification.update({
+      where: { id: notificationId },
+      data: { readAt: new Date() },
+    });
+    return mapNotification(updated);
+  },
+
+  getUnreadNotificationsCount: async (userId: string) => {
+    const prisma = getPrismaClient();
+    return prisma.notification.count({
+      where: {
+        userId,
+        readAt: null,
+      },
+    });
+  },
+
+  createAuditLog: async (input: CreateAuditLogInput) => {
+    const prisma = getPrismaClient();
+    await (prisma as any).auditLog.create({
+      data: {
+        userId: input.userId ?? null,
+        action: input.action,
+        entityType: input.entityType ?? null,
+        entityId: input.entityId ?? null,
+        diff: (input.diff ?? null) as Prisma.InputJsonValue | null,
+        ip: input.ip ?? null,
+        requestId: input.requestId ?? null,
+      },
+    });
   },
 };

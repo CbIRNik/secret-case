@@ -73,4 +73,72 @@ test.describe('Catalog moderation API', () => {
     const response = await request.post('/api/v1/catalog/products/prd_1/block');
     expect(response.status()).toBe(403);
   });
+
+  test('seller submits change request and moderator approves with version increment', async ({ request }) => {
+    await mockLogin(request, 'SELLER');
+    const createResponse = await request.post('/api/v1/catalog/products', {
+      data: {
+        title: 'Seller Product For Change Request',
+        priceMinor: 2000,
+      },
+    });
+    expect(createResponse.status()).toBe(200);
+    const created = await createResponse.json();
+
+    const crResponse = await request.post('/api/v1/catalog/change-requests', {
+      data: {
+        productId: created.item.id,
+        title: 'Seller Product CR Updated',
+        priceMinor: 2450,
+      },
+    });
+    expect(crResponse.status()).toBe(200);
+    const changeRequest = await crResponse.json();
+    expect(changeRequest.item.status).toBe('PENDING');
+
+    await mockLogin(request, 'MODERATOR');
+    const queueResponse = await request.get('/api/v1/catalog/moderation/change-requests');
+    expect(queueResponse.status()).toBe(200);
+    const queue = await queueResponse.json();
+    const queued = (queue.items as Array<{ id: string; productId: string }>).find((item) => item.id === changeRequest.item.id);
+    expect(queued?.productId).toBe(created.item.id);
+
+    const approveResponse = await request.post(`/api/v1/catalog/moderation/change-requests/${changeRequest.item.id}/approve`);
+    expect(approveResponse.status()).toBe(200);
+    const approved = await approveResponse.json();
+    expect(approved.request.status).toBe('APPROVED');
+    expect(approved.product.title).toBe('Seller Product CR Updated');
+    expect(approved.product.priceMinor).toBe(2450);
+    expect(approved.product.version).toBe(created.item.version + 1);
+  });
+
+  test('moderator can reject change request with reason', async ({ request }) => {
+    await mockLogin(request, 'SELLER');
+    const createResponse = await request.post('/api/v1/catalog/products', {
+      data: {
+        title: 'Reject Change Request Product',
+        priceMinor: 3000,
+      },
+    });
+    expect(createResponse.status()).toBe(200);
+    const created = await createResponse.json();
+
+    const crResponse = await request.post('/api/v1/catalog/change-requests', {
+      data: {
+        productId: created.item.id,
+        priceMinor: 3333,
+      },
+    });
+    expect(crResponse.status()).toBe(200);
+    const changeRequest = await crResponse.json();
+
+    await mockLogin(request, 'MODERATOR');
+    const rejectResponse = await request.post(`/api/v1/catalog/moderation/change-requests/${changeRequest.item.id}/reject`, {
+      data: { reason: 'Price does not match policy' },
+    });
+    expect(rejectResponse.status()).toBe(200);
+    const rejected = await rejectResponse.json();
+    expect(rejected.request.status).toBe('REJECTED');
+    expect(rejected.request.rejectReason).toBe('Price does not match policy');
+  });
 });

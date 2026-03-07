@@ -1,30 +1,33 @@
-import { createError, readBody, setResponseStatus } from 'h3';
+import { setResponseStatus } from 'h3';
+import { z } from 'zod';
 import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { executeSpin, quoteSpin, SpinConflictError } from '~~/server/lib/m1-spin';
 import { consumeDiscounts, evaluateDiscount } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import { requireAntiFraudPass } from '~~/server/lib/critical/anti-fraud';
 import { withIdempotency } from '~~/server/lib/critical/idempotency';
+import { trackAbEvent } from '~~/server/lib/ab/tracking';
+import { writeAuditLog } from '~~/server/lib/audit';
+import { incrementSpinsTotal } from '~~/server/lib/observability/metrics';
+import { notifySpinResult } from '~~/server/lib/notifications';
+import { promoCodeSchema, readValidatedBody } from '~~/server/lib/validation';
 
-interface SpinBody {
-  productIds: string[];
-  excludedProductIds?: string[];
-  promoCode?: string;
-  giftCode?: string;
-  quoteToken?: string;
-}
+const spinBodySchema = z.object({
+  productIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+  excludedProductIds: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
+  promoCode: promoCodeSchema.optional(),
+  giftCode: promoCodeSchema.optional(),
+  quoteToken: z.string().trim().min(1).max(10_000).optional(),
+});
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
   const user = await requireBuyerRole(event);
   const config = useRuntimeConfig(event);
 
-  const body = await readBody<SpinBody>(event);
-  if (!Array.isArray(body.productIds) || body.productIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: 'productIds must be non-empty array' });
-  }
+  const body = await readValidatedBody(event, spinBodySchema);
 
-  requireAntiFraudPass(event, {
+  await requireAntiFraudPass(event, {
     action: 'SPIN_EXECUTE',
     userId: user.id,
     spinItemsCount: body.productIds.length,
@@ -67,6 +70,34 @@ export default defineEventHandler(async (event) => {
           giftCode: body.giftCode,
         });
 
+        await notifySpinResult(event, {
+          userId: user.id,
+          spinId: spin.id,
+          winningTitle: spin.winningItem.title,
+          finalPriceBerries: spin.finalPriceBerries,
+        });
+
+        await trackAbEvent(event, {
+          eventTypeKey: 'spin_completed',
+          userId: user.id,
+          props: {
+            spinId: spin.id,
+            finalPriceBerries: spin.finalPriceBerries,
+            oddsN: spin.oddsN,
+          },
+        });
+
+        if (discount.appliedPromoCode) {
+          await trackAbEvent(event, {
+            eventTypeKey: 'promo_applied',
+            userId: user.id,
+            props: {
+              code: discount.appliedPromoCode,
+              discountBerries: discount.discountBerries,
+            },
+          });
+        }
+
         return {
           spin,
           discount,
@@ -90,6 +121,24 @@ export default defineEventHandler(async (event) => {
       }
     },
   });
+
+  if (!result.cached && 'spin' in (result.response as Record<string, unknown>)) {
+    const response = result.response as {
+      spin: { id: string; finalPriceBerries: number };
+    };
+
+    incrementSpinsTotal();
+    await writeAuditLog(event, {
+      userId: user.id,
+      action: 'SPIN_EXECUTE',
+      entityType: 'SPIN',
+      entityId: response.spin.id,
+      diff: {
+        productIds: body.productIds,
+        finalPriceBerries: response.spin.finalPriceBerries,
+      },
+    });
+  }
 
   return result.response;
 });

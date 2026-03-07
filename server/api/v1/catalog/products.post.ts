@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { createError, readBody } from 'h3';
 import { requireSellerRole } from '~~/server/lib/m1-auth';
 import { createCatalogProduct } from '~~/server/lib/m1-catalog';
+import { sanitizeProductImageUrls, syncProductImagesIfPrisma } from '~~/server/lib/product-images';
 
 interface Body {
   title?: string;
   priceMinor?: number;
   currency?: 'RUB';
+  imageUrls?: string[];
 }
 
 export default defineEventHandler(async (event) => {
@@ -27,14 +29,17 @@ export default defineEventHandler(async (event) => {
   if (currency !== 'RUB') {
     throw createError({ statusCode: 422, statusMessage: 'Only RUB is supported in MVP' });
   }
+  const imageUrls = sanitizeProductImageUrls(body.imageUrls);
 
   const product = createCatalogProduct({
     id: `prd_${randomUUID()}`,
     sellerId: seller.id,
     title,
     priceMinor: Math.round(priceMinor),
+    imageUrls,
     currency,
   });
+  await syncProductImagesIfPrisma(event, product.id, imageUrls);
 
   return {
     item: product,

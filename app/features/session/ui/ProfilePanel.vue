@@ -20,6 +20,8 @@ defineProps<{
   };
   amount: number;
   topupState: string;
+  topupProvider?: string | null;
+  topupError?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +35,20 @@ const roleColors: Record<string, string> = {
   MODERATOR: 'bg-amber-500/10 text-amber-600',
   ADMIN: 'bg-red-500/10 text-red-600',
 };
+
+const stateLabels: Record<string, string> = {
+  idle: 'Idle',
+  creating: 'Creating payment',
+  awaiting_redirect: 'Waiting for redirect',
+  redirecting: 'Redirecting to provider',
+  confirming: 'Confirming payment',
+  processing: 'Payment processing',
+  done: 'Top up completed',
+  failed: 'Payment failed',
+  canceled: 'Payment canceled',
+};
+
+const busyStates = new Set(['creating', 'awaiting_redirect', 'redirecting', 'confirming', 'processing']);
 </script>
 
 <template>
@@ -114,18 +130,20 @@ const roleColors: Record<string, string> = {
         <Button 
           data-testid="wallet-topup" 
           class="gap-2"
-          :disabled="topupState === 'creating' || topupState === 'confirming'"
+          :disabled="busyStates.has(topupState)"
           @click="emit('topup')"
         >
-          <Loader2 v-if="topupState === 'creating' || topupState === 'confirming'" class="size-4 animate-spin" />
+          <Loader2 v-if="busyStates.has(topupState)" class="size-4 animate-spin" />
           <Plus v-else class="size-4" />
           Top Up
         </Button>
       </div>
       
-      <p v-if="topupState && topupState !== 'idle'" data-testid="wallet-topup-state" class="text-xs text-muted-foreground">
-        Status: {{ topupState }}
+      <p v-if="topupState" data-testid="wallet-topup-state" class="text-xs text-muted-foreground">
+        Status: {{ stateLabels[topupState] || topupState }}
+        <span v-if="topupProvider" class="ml-2">· Provider: {{ topupProvider }}</span>
       </p>
+      <p v-if="topupError" class="text-xs text-destructive">Error: {{ topupError }}</p>
     </div>
 
     <Separator />

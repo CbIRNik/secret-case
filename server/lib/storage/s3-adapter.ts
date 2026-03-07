@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { StorageAdapter } from './contract';
 
 export interface S3StorageConfig {
@@ -37,7 +37,7 @@ export function createS3StorageAdapter(config: S3StorageConfig): StorageAdapter 
   });
 
   return {
-    async uploadObject(input) {
+    async upload(input) {
       await client.send(
         new PutObjectCommand({
           Bucket: config.bucket,
@@ -53,6 +53,17 @@ export function createS3StorageAdapter(config: S3StorageConfig): StorageAdapter 
         contentType: input.contentType,
         size: input.body.byteLength,
       };
+    },
+    getUrl(key) {
+      return buildPublicUrl(config, key);
+    },
+    async delete(key) {
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+        }),
+      );
     },
   };
 }

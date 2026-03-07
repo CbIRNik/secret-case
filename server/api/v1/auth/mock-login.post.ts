@@ -1,16 +1,18 @@
-import { readBody, setCookie } from 'h3';
+import { setCookie } from 'h3';
+import { z } from 'zod';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import type { Role } from '~~/server/lib/m1-types';
-
-interface LoginBody {
-  provider?: string;
-  email?: string;
-  name?: string;
-  roles?: Role[];
-  fresh?: boolean;
-}
+import { readValidatedBody } from '~~/server/lib/validation';
 
 const allowedRoles: Role[] = ['BUYER', 'SELLER', 'MODERATOR', 'ADMIN'];
+
+const loginBodySchema = z.object({
+  provider: z.string().trim().min(1).max(64).optional(),
+  email: z.string().trim().email().max(320).optional(),
+  name: z.string().trim().min(1).max(128).optional(),
+  roles: z.array(z.enum(['BUYER', 'SELLER', 'MODERATOR', 'ADMIN'])).max(4).optional(),
+  fresh: z.boolean().optional(),
+});
 
 function normalizeProvider(input: unknown): string {
   if (typeof input !== 'string' || input.length === 0) {
@@ -44,7 +46,7 @@ function normalizeStartBonus(value: unknown): number {
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
   const config = useRuntimeConfig(event);
-  const body = await readBody<LoginBody>(event);
+  const body = await readValidatedBody(event, loginBodySchema);
 
   const provider = normalizeProvider(body.provider);
   const fresh = body.fresh ?? true;

@@ -1,50 +1,82 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Button } from '~/components/ui/button';
 
 const props = defineProps<{
   authError: string | null;
 }>();
+
+type AuthProviderId = 'google' | 'github' | 'yandex' | 'telegram';
+type AuthProvidersResponse = {
+  mode: 'mock' | 'better-auth' | string;
+  providers: Array<{ id: AuthProviderId; enabled: boolean }>;
+};
+
+const { data: authProviders } = useFetch<AuthProvidersResponse>('/api/v1/auth/providers', {
+  default: () => ({
+    mode: 'mock',
+    providers: [],
+  }),
+});
+
+const authMode = computed(() => authProviders.value?.mode ?? 'mock');
+const enabledProviderIds = computed(() => {
+  const providers = authProviders.value?.providers ?? [];
+  return new Set(providers.filter((provider) => provider.enabled).map((provider) => provider.id));
+});
+
+function isProviderEnabled(providerId: AuthProviderId) {
+  return enabledProviderIds.value.has(providerId);
+}
+
+function getProviderHref(providerId: AuthProviderId) {
+  if (authMode.value === 'better-auth') {
+    return `/api/auth/sign-in/social?provider=${providerId}`;
+  }
+
+  return `/api/v1/auth/mock-login?provider=${providerId}`;
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-3 py-4">
-    <Button as-child variant="outline" class="w-full justify-center">
+    <Button v-if="isProviderEnabled('google')" as-child variant="outline" class="w-full justify-center">
       <a
         data-testid="auth-login-google"
-        href="/api/v1/auth/mock-login?provider=google"
+        :href="getProviderHref('google')"
       >
         Войти через Google
       </a>
     </Button>
 
-    <Button as-child variant="outline" class="w-full justify-center">
+    <Button v-if="isProviderEnabled('github')" as-child variant="outline" class="w-full justify-center">
       <a
         data-testid="auth-login-github"
-        href="/api/v1/auth/mock-login?provider=github"
+        :href="getProviderHref('github')"
       >
         Войти через GitHub
       </a>
     </Button>
 
-    <Button as-child variant="outline" class="w-full justify-center">
+    <Button v-if="isProviderEnabled('yandex')" as-child variant="outline" class="w-full justify-center">
       <a
         data-testid="auth-login-yandex"
-        href="/api/v1/auth/mock-login?provider=yandex"
+        :href="getProviderHref('yandex')"
       >
         Войти через Yandex
       </a>
     </Button>
 
-    <Button as-child variant="outline" class="w-full justify-center">
+    <Button v-if="isProviderEnabled('telegram')" as-child variant="outline" class="w-full justify-center">
       <a
         data-testid="auth-login-telegram"
-        href="/api/v1/auth/mock-login?provider=telegram"
+        :href="getProviderHref('telegram')"
       >
         Войти через Telegram
       </a>
     </Button>
 
-    <Button as-child variant="secondary" class="w-full justify-center">
+    <Button v-if="authMode === 'mock'" as-child variant="secondary" class="w-full justify-center">
       <a
         data-testid="auth-login-seller"
         href="/api/v1/auth/mock-login?provider=google&role=SELLER"

@@ -116,6 +116,7 @@ await spinStore.loadProducts();
               :products="spinStore.products" 
               :selected-ids="spinStore.selectedIds"
               :excluded-ids="spinStore.excludedIds"
+              :loading="spinStore.loading"
               @add="spinStore.addToSpin" 
               @remove="spinStore.removeFromSpin"
               @exclude="spinStore.excludeItem"

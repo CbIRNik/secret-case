@@ -1,28 +1,40 @@
 import { defineEventHandler } from 'h3';
-import { logger, createLogger } from '../lib/logger';
-import { incCounter, observeHistogram } from '../lib/metrics';
+import { createLogger } from '~~/server/lib/logger';
+import { observeResponseTime } from '~~/server/lib/observability/metrics';
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => {
   const start = Date.now();
-  const req = event.node.req as any;
-  const path = req.url || event.req?.url || '';
-  const method = req.method || event.req?.method || 'GET';
-  const rid = (event.context as any)?.requestId || req.requestId;
-  const lg = createLogger({ requestId: rid });
-  lg.info('request:start', { method, path });
+  const method = event.node.req.method || 'GET';
+  const route = event.path || '/';
+  const requestId = event.context.requestId;
+  const requestLogger = createLogger({
+    requestId,
+    method,
+    route,
+  });
 
-  try {
-    const result = await event.node.handler?.(event);
-    const duration = Date.now() - start;
-    incCounter('requests_total');
-    observeHistogram('response_time_ms', duration);
-    lg.info('request:finish', { method, path, duration });
-    return result;
-  } catch (err: any) {
-    const duration = Date.now() - start;
-    incCounter('errors_total');
-    observeHistogram('response_time_ms', duration);
-    lg.error('request:error', { method, path, duration, error: err?.message || String(err) });
-    throw err;
-  }
+  event.context.logger = requestLogger;
+  requestLogger.info({ action: 'request_in' }, 'request_in');
+
+  event.node.res.on('finish', () => {
+    const statusCode = event.node.res.statusCode || 200;
+    const durationMs = Date.now() - start;
+
+    observeResponseTime({
+      method,
+      route,
+      status: statusCode,
+      durationMs,
+    });
+
+    requestLogger.info(
+      {
+        action: 'request_out',
+        statusCode,
+        durationMs,
+        userId: event.context.userId ?? null,
+      },
+      'request_out',
+    );
+  });
 });

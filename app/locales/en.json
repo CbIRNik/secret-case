@@ -1,0 +1,83 @@
+{
+  "common": {
+    "appName": "SpinBerry",
+    "retry": "Retry",
+    "loading": "Loading...",
+    "close": "Close"
+  },
+  "a11y": {
+    "skipToContent": "Skip to main content",
+    "closeNotification": "Close notification",
+    "bottomNavigation": "Bottom navigation"
+  },
+  "nav": {
+    "catalog": "Catalog",
+    "spin": "Spin",
+    "history": "History",
+    "seller": "Seller",
+    "moderation": "Moderation",
+    "settings": "Settings",
+    "signIn": "Sign In",
+    "profile": "Profile",
+    "logout": "Log out",
+    "spinHistory": "Spin History",
+    "adminSettings": "Admin Settings"
+  },
+  "footer": {
+    "quickLinks": "Quick Links",
+    "features": "Features",
+    "builtWith": "Built With",
+    "rights": "All rights reserved.",
+    "demo": "Demo project for educational purposes."
+  },
+  "toast": {
+    "requestFailed": "Request failed",
+    "offline": "Offline mode",
+    "offlineDesc": "Connection lost. You can continue browsing cached pages.",
+    "online": "Connection restored"
+  },
+  "seo": {
+    "defaultTitle": "Fair case spins",
+    "defaultDescription": "Build a case, calculate price and spin with transparent 1/N probability.",
+    "route": {
+      "home": "Catalog",
+      "spin": "Case builder",
+      "profile": "Profile",
+      "history": "Spin history",
+      "redeem": "Redeem gift code",
+      "issue": "Issue gift codes",
+      "seller": "Seller catalog",
+      "moderation": "Catalog moderation",
+      "admin": "Admin settings"
+    }
+  },
+  "spin": {
+    "summary": "Spin Summary",
+    "equalOdds": "Equal Odds",
+    "selected": "Selected",
+    "activeItems": "Active Items",
+    "promoCode": "Promo Code",
+    "giftCode": "Gift Code",
+    "promoPlaceholder": "Enter promo code",
+    "giftPlaceholder": "Enter gift code",
+    "calculatePrice": "Calculate Price",
+    "probability": "Probability",
+    "avgPrice": "Avg Item Price",
+    "commission": "Commission",
+    "discount": "Discount",
+    "total": "Total",
+    "errorTitle": "Error",
+    "emptyTitle": "No items selected",
+    "emptyDescription": "Add at least one item to your case to get started.",
+    "spinNow": "Spin Now",
+    "spinning": "Spinning...",
+    "findingPrize": "Finding your prize...",
+    "resultTitle": "You won:",
+    "odds": "Odds",
+    "recorded": "Results are recorded with an idempotency key for verification.",
+    "retryQuote": "Retry quote",
+    "retrySpin": "Retry spin",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "Reconnect to request quote and execute spins."
+  }
+}

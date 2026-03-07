@@ -1,36 +1,36 @@
 <script setup lang="ts">
-import { Cherry, ExternalLink, Shield, Sparkles, Gift } from 'lucide-vue-next';
+import { Cherry, Shield, Sparkles, Gift } from 'lucide-vue-next'
+
+const { t } = useI18n()
 </script>
 
 <template>
   <footer class="border-t border-border/50 bg-muted/30">
     <div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- Brand Column -->
         <div class="space-y-4">
           <NuxtLink to="/" class="flex items-center gap-2.5">
             <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Cherry class="size-5" />
             </div>
-            <span class="text-lg font-bold">SpinBerry</span>
+            <span class="text-lg font-bold">{{ t('common.appName') }}</span>
           </NuxtLink>
-          <p class="text-sm text-muted-foreground leading-relaxed">
+          <p class="text-sm leading-relaxed text-muted-foreground">
             Fair prize draws with transparent 1/N probability. Every spin is recorded and verifiable.
           </p>
         </div>
 
-        <!-- Quick Links -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold">Quick Links</h3>
+          <h3 class="text-sm font-semibold">{{ t('footer.quickLinks') }}</h3>
           <nav class="flex flex-col gap-2 text-sm">
             <NuxtLink to="/" class="text-muted-foreground transition-colors hover:text-foreground">
-              Browse Catalog
+              {{ t('nav.catalog') }}
             </NuxtLink>
             <NuxtLink to="/spin/compose" class="text-muted-foreground transition-colors hover:text-foreground">
-              Build a Case
+              {{ t('nav.spin') }}
             </NuxtLink>
             <NuxtLink to="/profile/history" class="text-muted-foreground transition-colors hover:text-foreground">
-              Spin History
+              {{ t('nav.spinHistory') }}
             </NuxtLink>
             <NuxtLink to="/gifts/redeem" class="text-muted-foreground transition-colors hover:text-foreground">
               Redeem Code
@@ -38,9 +38,8 @@ import { Cherry, ExternalLink, Shield, Sparkles, Gift } from 'lucide-vue-next';
           </nav>
         </div>
 
-        <!-- Features -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold">Features</h3>
+          <h3 class="text-sm font-semibold">{{ t('footer.features') }}</h3>
           <ul class="space-y-2 text-sm text-muted-foreground">
             <li class="flex items-center gap-2">
               <Shield class="size-3.5 text-primary" />
@@ -61,36 +60,24 @@ import { Cherry, ExternalLink, Shield, Sparkles, Gift } from 'lucide-vue-next';
           </ul>
         </div>
 
-        <!-- Tech Stack -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold">Built With</h3>
+          <h3 class="text-sm font-semibold">{{ t('footer.builtWith') }}</h3>
           <div class="flex flex-wrap gap-2">
-            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-              Nuxt 3
-            </span>
-            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-              Vue 3
-            </span>
-            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-              Prisma
-            </span>
-            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-              TailwindCSS
-            </span>
-            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
-              shadcn-vue
-            </span>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">Nuxt 3</span>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">Vue 3</span>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">Prisma</span>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">TailwindCSS</span>
+            <span class="inline-flex items-center rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">shadcn-vue</span>
           </div>
         </div>
       </div>
 
-      <!-- Bottom Bar -->
       <div class="mt-8 flex flex-col items-center justify-between gap-4 border-t border-border/50 pt-6 sm:flex-row">
         <p class="text-xs text-muted-foreground">
-          &copy; {{ new Date().getFullYear() }} SpinBerry. All rights reserved.
+          &copy; {{ new Date().getFullYear() }} {{ t('common.appName') }}. {{ t('footer.rights') }}
         </p>
         <p class="text-xs text-muted-foreground">
-          Demo project for educational purposes.
+          {{ t('footer.demo') }}
         </p>
       </div>
     </div>

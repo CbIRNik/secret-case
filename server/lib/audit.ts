@@ -1,21 +1,30 @@
-import fs from 'fs';
-import path from 'path';
+import { getRequestIP } from "h3"
+import type { H3Event } from "h3"
+import { getPersistenceRepository } from "~~/server/lib/persistence"
+import { getRequestId } from "~~/server/lib/observability/context"
 
-const AUDIT_PATH = path.resolve(process.cwd(), 'server', 'logs', 'audit.log');
+export async function writeAuditLog(
+  event: H3Event,
+  payload: {
+    action: string
+    entityType?: string
+    entityId?: string
+    diff?: Record<string, unknown> | null
+    userId?: string | null
+  },
+) {
+  const repository = getPersistenceRepository(event)
+  const ip = getRequestIP(event, { xForwardedFor: true }) ?? null
+  const userId = payload.userId ?? event.context.userId ?? null
 
-function ensureDir() {
-  const dir = path.dirname(AUDIT_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  await repository.createAuditLog({
+    userId,
+    action: payload.action,
+    entityType: payload.entityType ?? null,
+    entityId: payload.entityId ?? null,
+    diff: payload.diff ?? null,
+    ip,
+    requestId: getRequestId(event),
+  })
 }
 
-export async function appendAudit(entry: { action: string; actorId?: string; resource?: string; meta?: any }) {
-  ensureDir();
-  const line = JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n';
-  return fs.promises.appendFile(AUDIT_PATH, line, { encoding: 'utf8' });
-}
-
-export function auditSync(entry: { action: string; actorId?: string; resource?: string; meta?: any }) {
-  ensureDir();
-  const line = JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n';
-  return fs.appendFileSync(AUDIT_PATH, line, { encoding: 'utf8' });
-}

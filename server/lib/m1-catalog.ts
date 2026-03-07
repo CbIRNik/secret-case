@@ -1,10 +1,16 @@
+export type ProductSource = "LOCAL" | "WB"
+
 export interface CatalogProduct {
   id: string
   sellerId: string
   title: string
   priceMinor: number
+  imageUrls: string[]
   currency: "RUB"
   status: "ACTIVE" | "BLOCKED"
+  source: ProductSource
+  sourceRef?: string
+  category?: string
   version: number
   createdAt: string
   updatedAt: string
@@ -16,8 +22,10 @@ const defaultProducts: CatalogProduct[] = [
     sellerId: "seed",
     title: "Наушники Blaze",
     priceMinor: 500,
+    imageUrls: [],
     currency: "RUB",
     status: "ACTIVE",
+    source: "LOCAL",
     version: 1,
     createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
     updatedAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
@@ -27,8 +35,10 @@ const defaultProducts: CatalogProduct[] = [
     sellerId: "seed",
     title: "Смарт-часы Pulse",
     priceMinor: 700,
+    imageUrls: [],
     currency: "RUB",
     status: "ACTIVE",
+    source: "LOCAL",
     version: 1,
     createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
     updatedAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
@@ -38,8 +48,10 @@ const defaultProducts: CatalogProduct[] = [
     sellerId: "seed",
     title: "Пауэрбанк Volt",
     priceMinor: 300,
+    imageUrls: [],
     currency: "RUB",
     status: "ACTIVE",
+    source: "LOCAL",
     version: 1,
     createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
     updatedAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
@@ -49,8 +61,10 @@ const defaultProducts: CatalogProduct[] = [
     sellerId: "seed",
     title: "Клавиатура Aero",
     priceMinor: 900,
+    imageUrls: [],
     currency: "RUB",
     status: "ACTIVE",
+    source: "LOCAL",
     version: 1,
     createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
     updatedAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
@@ -93,8 +107,27 @@ export function findCatalogProductById(id: string): CatalogProduct | null {
   return products.find((item) => item.id === id) ?? null
 }
 
+export function findCatalogProductBySourceRef(
+  sellerId: string,
+  source: ProductSource,
+  sourceRef: string,
+): CatalogProduct | null {
+  return (
+    products.find(
+      (item) =>
+        item.sellerId === sellerId &&
+        item.source === source &&
+        item.sourceRef === sourceRef,
+    ) ?? null
+  )
+}
+
 export function listSellerCatalogProducts(sellerId: string): CatalogProduct[] {
   return products.filter((item) => item.sellerId === sellerId)
+}
+
+export function listCatalogProductsBySource(source: ProductSource): CatalogProduct[] {
+  return products.filter((item) => item.source === source)
 }
 
 interface CreateCatalogProductInput {
@@ -102,7 +135,12 @@ interface CreateCatalogProductInput {
   sellerId: string
   title: string
   priceMinor: number
+  imageUrls?: string[]
   currency: "RUB"
+  status?: CatalogProduct["status"]
+  source?: ProductSource
+  sourceRef?: string
+  category?: string
 }
 
 export function createCatalogProduct(
@@ -114,8 +152,12 @@ export function createCatalogProduct(
     sellerId: input.sellerId,
     title: input.title,
     priceMinor: input.priceMinor,
+    imageUrls: input.imageUrls ?? [],
     currency: input.currency,
-    status: "ACTIVE",
+    status: input.status ?? "ACTIVE",
+    source: input.source ?? "LOCAL",
+    sourceRef: input.sourceRef,
+    category: input.category,
     version: 1,
     createdAt: now,
     updatedAt: now,
@@ -128,6 +170,9 @@ interface UpdateCatalogProductInput {
   id: string
   title?: string
   priceMinor?: number
+  imageUrls?: string[]
+  status?: CatalogProduct["status"]
+  category?: string
 }
 
 export function updateCatalogProduct(
@@ -144,6 +189,18 @@ export function updateCatalogProduct(
 
   if (typeof input.priceMinor === "number") {
     product.priceMinor = input.priceMinor
+  }
+
+  if (Array.isArray(input.imageUrls)) {
+    product.imageUrls = input.imageUrls.slice()
+  }
+
+  if (input.status === "ACTIVE" || input.status === "BLOCKED") {
+    product.status = input.status
+  }
+
+  if (typeof input.category === "string") {
+    product.category = input.category
   }
 
   product.version += 1

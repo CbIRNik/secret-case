@@ -12,5 +12,7 @@ export interface UploadedObject {
 }
 
 export interface StorageAdapter {
-  uploadObject(input: UploadObjectInput): Promise<UploadedObject>;
+  upload(input: UploadObjectInput): Promise<UploadedObject>;
+  getUrl(key: string): string;
+  delete(key: string): Promise<void>;
 }

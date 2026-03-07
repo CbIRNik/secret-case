@@ -6,6 +6,8 @@ export interface User {
   name: string;
   image?: string;
   roles: Role[];
+  status: 'ACTIVE' | 'BLOCKED';
+  blockedAt?: string | null;
   createdAt: string;
 }
 
@@ -37,7 +39,7 @@ export interface WalletEntry {
   createdAt: string;
 }
 
-export type TopupStatus = 'CREATED' | 'SUCCEEDED' | 'FAILED';
+export type TopupStatus = 'CREATED' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
 
 export interface WalletTopup {
   id: string;
@@ -46,15 +48,31 @@ export interface WalletTopup {
   currency: string;
   berriesCredited: number;
   rate: number;
+  provider: string;
+  providerPaymentId?: string;
   idempotencyKey: string;
   status: TopupStatus;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface NotificationRecord {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  metadata?: Record<string, unknown>;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export interface SpinRecord {
   id: string;
   userId: string;
+  type?: 'MANUAL' | 'GROUP';
+  groupDrawId?: string;
   status: 'COMMITTED';
   oddsN: number;
   finalPriceBerries: number;
@@ -74,4 +92,16 @@ export interface IdempotencyRecord {
   statusCode: number;
   response: unknown;
   createdAt: string;
+}
+
+export interface AuditLogRecord {
+  id: string
+  userId: string | null
+  action: string
+  entityType: string | null
+  entityId: string | null
+  diff: Record<string, unknown> | null
+  ip: string | null
+  requestId: string | null
+  createdAt: string
 }

@@ -1,26 +1,24 @@
-import { createError, readBody, setResponseStatus } from 'h3';
+import { setResponseStatus } from 'h3';
+import { z } from 'zod';
 import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { quoteSpin } from '~~/server/lib/m1-spin';
 import { evaluateDiscount } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import { SpinConflictError } from '~~/server/lib/m1-spin';
+import { promoCodeSchema, readValidatedBody } from '~~/server/lib/validation';
 
-interface QuoteBody {
-  productIds: string[];
-  excludedProductIds?: string[];
-  promoCode?: string;
-  giftCode?: string;
-}
+const quoteBodySchema = z.object({
+  productIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+  excludedProductIds: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
+  promoCode: promoCodeSchema.optional(),
+  giftCode: promoCodeSchema.optional(),
+});
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
   const user = await requireBuyerRole(event);
   const config = useRuntimeConfig(event);
-  const body = await readBody<QuoteBody>(event);
-
-  if (!Array.isArray(body.productIds) || body.productIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: 'productIds must be non-empty array' });
-  }
+  const body = await readValidatedBody(event, quoteBodySchema);
 
   try {
     const baseQuote = quoteSpin({

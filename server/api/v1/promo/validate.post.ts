@@ -1,25 +1,36 @@
-import { createError, readBody } from 'h3';
+import { z } from 'zod';
 import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { validatePromoCode } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
-
-interface Body {
-  code: string;
-  baseBerries: number;
-}
+import { trackAbEvent } from '~~/server/lib/ab/tracking';
+import { promoCodeSchema, readValidatedBody } from '~~/server/lib/validation';
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
-  await requireBuyerRole(event);
-  const body = await readBody<Body>(event);
+  const user = await requireBuyerRole(event);
+  const body = await readValidatedBody(
+    event,
+    z.object({
+      code: promoCodeSchema,
+      baseBerries: z.number().int().min(0).max(1_000_000_000),
+    }),
+  );
 
-  if (!body.code || !Number.isFinite(body.baseBerries) || body.baseBerries < 0) {
-    throw createError({ statusCode: 400, statusMessage: 'code and baseBerries are required' });
-  }
-
-  return validatePromoCode({
+  const validated = await validatePromoCode({
     repository,
     code: body.code,
     baseBerries: body.baseBerries,
   });
+
+  await trackAbEvent(event, {
+    eventTypeKey: 'promo_applied',
+    userId: user.id,
+    props: {
+      code: validated.code,
+      discountBerries: validated.discountBerries,
+      baseBerries: body.baseBerries,
+    },
+  });
+
+  return validated;
 });

@@ -121,152 +121,157 @@ enum SpinConflictCode {
 }
 
 model User {
-  id             String            @id @default(cuid())
-  email          String?           @unique
-  emailVerified  Boolean           @default(false)
-  name           String?
-  image          String?
-  status         UserStatus        @default(ACTIVE)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  deletedAt      DateTime?
+  id            String     @id @default(cuid())
+  email         String?    @unique
+  emailVerified Boolean    @default(false)
+  name          String?
+  image         String?
+  status        UserStatus @default(ACTIVE)
+  blockedAt     DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
 
-  roles          UserRole[]
-  accounts       AuthAccount[]
-  sessions       AuthSession[]
-  wallet         Wallet?
-  spins          Spin[]            @relation("SpinOwner")
-  products       Product[]         @relation("SellerProducts")
-  promoCodes     PromoCode[]
-  giftCodes      GiftCode[]        @relation("GiftCodeIssuer")
-  giftRedemptions GiftCodeRedemption[]
-  groupEntries   GroupDrawEntry[]
+  roles             UserRole[]
+  accounts          AuthAccount[]
+  sessions          AuthSession[]
+  wallet            Wallet?
+  spins             Spin[]                    @relation("SpinOwner")
+  products          Product[]                 @relation("SellerProducts")
+  promoCodes        PromoCode[]
+  giftCodes         GiftCode[]                @relation("GiftCodeIssuer")
+  giftRedemptions   GiftCodeRedemption[]
+  groupEntries      GroupDrawEntry[]
   groupDrawsCreated GroupDraw[]
-  topups         WalletTopup[]
+  topups            WalletTopup[]
+  notifications     Notification[]
+  telegramChat      NotificationTelegramChat?
+  auditLogs         AuditLog[]
+  antiFraudEvents   AntiFraudEvent[]
 }
 
 model UserRole {
-  userId     String
-  role       Role
-  createdAt  DateTime @default(now())
+  userId    String
+  role      Role
+  createdAt DateTime @default(now())
 
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, role])
   @@index([role])
 }
 
 model AuthAccount {
-  id                 String   @id @default(cuid())
-  userId             String
-  provider           String
-  providerAccountId  String
-  accessToken        String?
-  refreshToken       String?
-  idToken            String?
-  accessTokenExpiresAt DateTime?
+  id                    String    @id @default(cuid())
+  userId                String
+  provider              String
+  providerAccountId     String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
-  scope              String?
-  password           String?
-  expiresAt          DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  scope                 String?
+  password              String?
+  expiresAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
   @@index([userId])
 }
 
 model AuthSession {
-  id           String   @id @default(cuid())
-  userId       String
-  token        String   @unique
-  expiresAt    DateTime
-  ipAddress    String?
-  userAgent    String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
 }
 
 model AuthVerification {
-  id           String   @id @default(cuid())
-  identifier   String
-  value        String
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  @@index([identifier])
   @@unique([value])
+  @@index([identifier])
 }
 
 model Wallet {
-  id                String   @id @default(cuid())
-  userId            String   @unique
-  balanceBerries    Int      @default(0)
-  holdBerries       Int      @default(0)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  balanceBerries Int      @default(0)
+  holdBerries    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entries           WalletEntry[]
-  holds             WalletHold[]
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries WalletEntry[]
+  holds   WalletHold[]
 }
 
 model WalletEntry {
-  id                String            @id @default(cuid())
-  walletId          String
-  type              WalletEntryType
-  reason            WalletEntryReason
-  amountBerries     Int
-  balanceAfter      Int
-  holdAfter         Int
-  externalRef       String?
-  metadata          Json?
-  createdAt         DateTime          @default(now())
+  id            String            @id @default(cuid())
+  walletId      String
+  type          WalletEntryType
+  reason        WalletEntryReason
+  amountBerries Int
+  balanceAfter  Int
+  holdAfter     Int
+  externalRef   String?
+  metadata      Json?
+  createdAt     DateTime          @default(now())
 
-  wallet            Wallet            @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
 
   @@index([walletId, createdAt])
   @@index([externalRef])
 }
 
 model WalletHold {
-  id                 String     @id @default(cuid())
-  walletId           String
-  spinId             String?    @unique
-  amountBerries      Int
-  expiresAt          DateTime
-  releasedAt         DateTime?
-  createdAt          DateTime   @default(now())
+  id            String    @id @default(cuid())
+  walletId      String
+  spinId        String?   @unique
+  amountBerries Int
+  expiresAt     DateTime
+  releasedAt    DateTime?
+  createdAt     DateTime  @default(now())
 
-  wallet             Wallet     @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  spin               Spin?      @relation(fields: [spinId], references: [id], onDelete: SetNull)
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  spin   Spin?  @relation(fields: [spinId], references: [id], onDelete: SetNull)
 
   @@index([walletId, expiresAt])
 }
 
 model WalletTopup {
-  id                 String      @id @default(cuid())
-  userId             String
-  amountMoneyMinor   Int
-  moneyCurrency      CurrencyCode
-  rate               Decimal     @db.Decimal(18, 6)
-  berriesCredited    Int
-  provider           String
-  providerPaymentId  String?
-  idempotencyKey     String
-  status             TopupStatus @default(CREATED)
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  id                String       @id @default(cuid())
+  userId            String
+  amountMoneyMinor  Int
+  moneyCurrency     CurrencyCode
+  rate              Decimal      @db.Decimal(18, 6)
+  berriesCredited   Int
+  provider          String
+  providerPaymentId String?
+  idempotencyKey    String
+  status            TopupStatus  @default(CREATED)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerPaymentId])
   @@unique([idempotencyKey])
@@ -274,26 +279,26 @@ model WalletTopup {
 }
 
 model Product {
-  id                 String         @id @default(cuid())
-  externalId         String?
-  source             ProductSource
-  sellerId           String
-  title              String
-  description        String?
-  priceMinor         Int
-  currency           CurrencyCode
-  stock              Int            @default(0)
-  status             ProductStatus  @default(ACTIVE)
-  version            Int            @default(1)
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-  deletedAt          DateTime?
+  id          String        @id @default(cuid())
+  externalId  String?
+  source      ProductSource
+  sellerId    String
+  title       String
+  description String?
+  priceMinor  Int
+  currency    CurrencyCode
+  stock       Int           @default(0)
+  status      ProductStatus @default(ACTIVE)
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
 
-  seller             User           @relation("SellerProducts", fields: [sellerId], references: [id], onDelete: Restrict)
-  images             ProductImage[]
-  pendingChanges     ProductChangeRequest[]
-  spinItems          SpinItem[]
-  groupItems         GroupDrawItem[]
+  seller         User                   @relation("SellerProducts", fields: [sellerId], references: [id], onDelete: Restrict)
+  images         ProductImage[]
+  pendingChanges ProductChangeRequest[]
+  spinItems      SpinItem[]
+  groupItems     GroupDrawItem[]
 
   @@unique([source, externalId])
   @@index([sellerId, status])
@@ -301,174 +306,174 @@ model Product {
 }
 
 model ProductImage {
-  id            String   @id @default(cuid())
-  productId     String
-  objectKey     String
-  url           String
-  width         Int?
-  height        Int?
-  sortOrder     Int      @default(0)
-  createdAt     DateTime @default(now())
+  id        String   @id @default(cuid())
+  productId String
+  objectKey String
+  url       String
+  width     Int?
+  height    Int?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
 
-  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, sortOrder])
 }
 
 model ProductChangeRequest {
-  id                 String              @id @default(cuid())
-  productId          String
-  sellerId           String
-  requestedVersion   Int
-  patch              Json
-  status             ProductChangeStatus @default(PENDING)
-  reviewAfter        DateTime?
-  reviewedAt         DateTime?
-  reviewerId         String?
-  createdAt          DateTime            @default(now())
+  id               String              @id @default(cuid())
+  productId        String
+  sellerId         String
+  requestedVersion Int
+  patch            Json
+  status           ProductChangeStatus @default(PENDING)
+  reviewAfter      DateTime?
+  reviewedAt       DateTime?
+  reviewerId       String?
+  createdAt        DateTime            @default(now())
 
-  product            Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, status])
   @@index([sellerId, createdAt])
 }
 
 model PromoCode {
-  id                 String      @id @default(cuid())
-  code               String      @unique
-  issuerId           String
-  type               PromoType
-  value              Decimal     @db.Decimal(18, 6)
-  maxUses            Int?
-  usesCount          Int         @default(0)
-  startsAt           DateTime?
-  expiresAt          DateTime?
-  status             PromoStatus @default(ACTIVE)
-  createdAt          DateTime    @default(now())
-  deletedAt          DateTime?
+  id        String      @id @default(cuid())
+  code      String      @unique
+  issuerId  String
+  type      PromoType
+  value     Decimal     @db.Decimal(18, 6)
+  maxUses   Int?
+  usesCount Int         @default(0)
+  startsAt  DateTime?
+  expiresAt DateTime?
+  status    PromoStatus @default(ACTIVE)
+  createdAt DateTime    @default(now())
+  deletedAt DateTime?
 
-  issuer             User        @relation(fields: [issuerId], references: [id], onDelete: Restrict)
-  spinUsages         Spin[]      @relation("SpinPromoCode")
+  issuer     User   @relation(fields: [issuerId], references: [id], onDelete: Restrict)
+  spinUsages Spin[] @relation("SpinPromoCode")
 }
 
 model GiftCode {
-  id                 String         @id @default(cuid())
-  code               String         @unique
-  issuerId           String
-  maxUses            Int            @default(1)
-  usesCount          Int            @default(0)
-  startsAt           DateTime?
-  expiresAt          DateTime?
-  status             GiftCodeStatus @default(ACTIVE)
-  payload            Json
-  createdAt          DateTime       @default(now())
-  deletedAt          DateTime?
+  id        String         @id @default(cuid())
+  code      String         @unique
+  issuerId  String
+  maxUses   Int            @default(1)
+  usesCount Int            @default(0)
+  startsAt  DateTime?
+  expiresAt DateTime?
+  status    GiftCodeStatus @default(ACTIVE)
+  payload   Json
+  createdAt DateTime       @default(now())
+  deletedAt DateTime?
 
-  issuer             User           @relation("GiftCodeIssuer", fields: [issuerId], references: [id], onDelete: Restrict)
-  redemptions        GiftCodeRedemption[]
-  spins              Spin[]
+  issuer      User                 @relation("GiftCodeIssuer", fields: [issuerId], references: [id], onDelete: Restrict)
+  redemptions GiftCodeRedemption[]
+  spins       Spin[]
 
   @@index([status, expiresAt])
 }
 
 model GiftCodeRedemption {
-  id                 String   @id @default(cuid())
-  giftCodeId         String
-  userId             String
-  spinId             String?  @unique
-  createdAt          DateTime @default(now())
+  id         String   @id @default(cuid())
+  giftCodeId String
+  userId     String
+  spinId     String?  @unique
+  createdAt  DateTime @default(now())
 
-  giftCode           GiftCode @relation(fields: [giftCodeId], references: [id], onDelete: Restrict)
-  user               User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  spin               Spin?    @relation(fields: [spinId], references: [id], onDelete: SetNull)
+  giftCode GiftCode @relation(fields: [giftCodeId], references: [id], onDelete: Restrict)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  spin     Spin?    @relation(fields: [spinId], references: [id], onDelete: SetNull)
 
   @@unique([giftCodeId, userId])
 }
 
 model GroupDraw {
-  id                 String               @id @default(cuid())
-  title              String
-  minParticipants    Int
-  maxParticipants    Int?
-  scheduledAt        DateTime?
-  status             GroupDrawStatus      @default(OPEN)
-  underfillAction    GroupUnderfillAction @default(EXTEND)
-  createdById        String
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  deletedAt          DateTime?
+  id              String               @id @default(cuid())
+  title           String
+  minParticipants Int
+  maxParticipants Int?
+  scheduledAt     DateTime?
+  status          GroupDrawStatus      @default(OPEN)
+  underfillAction GroupUnderfillAction @default(EXTEND)
+  createdById     String
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  deletedAt       DateTime?
 
-  createdBy          User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  items              GroupDrawItem[]
-  entries            GroupDrawEntry[]
-  spins              Spin[]
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     GroupDrawItem[]
+  entries   GroupDrawEntry[]
+  spins     Spin[]
 
   @@index([createdById, createdAt])
 }
 
 model GroupDrawItem {
-  id                 String    @id @default(cuid())
+  id                 String       @id @default(cuid())
   groupDrawId        String
   productId          String
   snapshotPriceMinor Int
   currency           CurrencyCode
-  createdAt          DateTime  @default(now())
+  createdAt          DateTime     @default(now())
 
-  groupDraw          GroupDraw @relation(fields: [groupDrawId], references: [id], onDelete: Cascade)
-  product            Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  groupDraw GroupDraw @relation(fields: [groupDrawId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([groupDrawId])
 }
 
 model GroupDrawEntry {
-  id                 String    @id @default(cuid())
-  groupDrawId        String
-  userId             String
-  spinId             String?   @unique
-  createdAt          DateTime  @default(now())
+  id          String   @id @default(cuid())
+  groupDrawId String
+  userId      String
+  spinId      String?  @unique
+  createdAt   DateTime @default(now())
 
-  groupDraw          GroupDraw @relation(fields: [groupDrawId], references: [id], onDelete: Cascade)
-  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  spin               Spin?     @relation(fields: [spinId], references: [id], onDelete: SetNull)
+  groupDraw GroupDraw @relation(fields: [groupDrawId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  spin      Spin?     @relation(fields: [spinId], references: [id], onDelete: SetNull)
 
   @@unique([groupDrawId, userId])
   @@index([groupDrawId, createdAt])
 }
 
 model Spin {
-  id                   String           @id @default(cuid())
-  userId               String
-  type                 SpinType
-  status               SpinStatus       @default(CREATED)
-  oddsN                Int
-  sourceCaseId         String?
+  id           String     @id @default(cuid())
+  userId       String
+  type         SpinType
+  status       SpinStatus @default(CREATED)
+  oddsN        Int
+  sourceCaseId String?
 
-  priceBerries         Int
-  discountBerries      Int              @default(0)
-  commissionBerries    Int
+  priceBerries      Int
+  discountBerries   Int @default(0)
+  commissionBerries Int
 
-  promoCodeId          String?
-  giftCodeId           String?
-  groupDrawId          String?
+  promoCodeId String?
+  giftCodeId  String?
+  groupDrawId String?
 
-  winningItemId        String?
-  conflictCode         SpinConflictCode?
-  conflictMessage      String?
+  winningItemId   String?
+  conflictCode    SpinConflictCode?
+  conflictMessage String?
 
-  idempotencyKey       String           @unique
-  createdAt            DateTime         @default(now())
-  committedAt          DateTime?
-  failedAt             DateTime?
+  idempotencyKey String    @unique
+  createdAt      DateTime  @default(now())
+  committedAt    DateTime?
+  failedAt       DateTime?
 
-  user                 User             @relation("SpinOwner", fields: [userId], references: [id], onDelete: Restrict)
-  items                SpinItem[]
-  winningItem          SpinItem?        @relation("WinningItem", fields: [winningItemId], references: [id], onDelete: SetNull)
-  walletHold           WalletHold?
-  promoCode            PromoCode?       @relation("SpinPromoCode", fields: [promoCodeId], references: [id], onDelete: SetNull)
-  giftCode             GiftCode?        @relation(fields: [giftCodeId], references: [id], onDelete: SetNull)
-  groupDraw            GroupDraw?       @relation(fields: [groupDrawId], references: [id], onDelete: SetNull)
-  giftRedemption       GiftCodeRedemption?
-  groupEntry           GroupDrawEntry?
+  user           User                @relation("SpinOwner", fields: [userId], references: [id], onDelete: Restrict)
+  items          SpinItem[]
+  winningItem    SpinItem?           @relation("WinningItem", fields: [winningItemId], references: [id], onDelete: SetNull)
+  walletHold     WalletHold?
+  promoCode      PromoCode?          @relation("SpinPromoCode", fields: [promoCodeId], references: [id], onDelete: SetNull)
+  giftCode       GiftCode?           @relation(fields: [giftCodeId], references: [id], onDelete: SetNull)
+  groupDraw      GroupDraw?          @relation(fields: [groupDrawId], references: [id], onDelete: SetNull)
+  giftRedemption GiftCodeRedemption?
+  groupEntry     GroupDrawEntry?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -476,50 +481,116 @@ model Spin {
 }
 
 model SpinItem {
-  id                   String       @id @default(cuid())
-  spinId               String
-  productId            String
-  productVersion       Int
-  titleSnapshot        String
-  priceSnapshotMinor   Int
-  currency             CurrencyCode
-  included             Boolean      @default(true)
-  isWinner             Boolean      @default(false)
-  orderIndex           Int
-  createdAt            DateTime     @default(now())
+  id                 String       @id @default(cuid())
+  spinId             String
+  productId          String
+  productVersion     Int
+  titleSnapshot      String
+  priceSnapshotMinor Int
+  currency           CurrencyCode
+  included           Boolean      @default(true)
+  isWinner           Boolean      @default(false)
+  orderIndex         Int
+  createdAt          DateTime     @default(now())
 
-  spin                 Spin         @relation(fields: [spinId], references: [id], onDelete: Cascade)
-  product              Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
-  winnerForSpin        Spin[]       @relation("WinningItem")
+  spin          Spin    @relation(fields: [spinId], references: [id], onDelete: Cascade)
+  product       Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  winnerForSpin Spin[]  @relation("WinningItem")
 
   @@index([spinId, orderIndex])
   @@index([productId])
 }
 
 model IdempotencyRequest {
-  id                 String   @id @default(cuid())
-  key                String   @unique
-  userId             String
-  route              String
-  requestHash        String
-  responseStatus     Int?
-  responseBody       Json?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  expiresAt          DateTime
+  id             String   @id @default(cuid())
+  key            String   @unique
+  userId         String
+  route          String
+  requestHash    String
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  expiresAt      DateTime
 
   @@index([userId, route])
   @@index([expiresAt])
 }
 
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String?
+  entityId   String?
+  diff       Json?
+  ip         String?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}
+
 model AppConfig {
-  key               String   @id
-  value             Json
-  updatedAt         DateTime @updatedAt
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }
 
 model AbFlagDefault {
-  key               String   @id
-  value             Json
-  updatedAt         DateTime @updatedAt
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  metadata  Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+model NotificationTelegramChat {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  chatId    String   @unique
+  linkedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([chatId])
+}
+
+model AntiFraudEvent {
+  id                String   @id @default(cuid())
+  userId            String
+  action            String
+  allowed           Boolean
+  reason            String
+  riskScore         Int
+  signals           Json
+  ipAddress         String?
+  country           String?
+  deviceFingerprint String?
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([riskScore, createdAt])
+  @@index([allowed, createdAt])
 }

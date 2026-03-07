@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { ArrowLeft, Shield, RefreshCw, Ban, CheckCircle2, Cherry, Package } from 'lucide-vue-next';
+import {
+  ArrowLeft,
+  Shield,
+  RefreshCw,
+  Ban,
+  CheckCircle2,
+  Cherry,
+  Package,
+  GitCompareArrows,
+  MessageSquareWarning,
+} from 'lucide-vue-next';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Badge } from '~/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
 import { AlertCircle } from 'lucide-vue-next';
+import { Input } from '~/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 
 const core = useCore();
 const moderationStore = core.stores.moderationCatalog();
+const rejectReasonById = ref<Record<string, string>>({});
 
 definePageMeta({
   middleware: ['moderator'],
@@ -21,6 +34,16 @@ async function onToggle(item: { id: string; status?: 'ACTIVE' | 'BLOCKED' }) {
   await moderationStore.blockProduct(item.id);
 }
 
+async function onApprove(requestId: string) {
+  await moderationStore.approveChangeRequest(requestId);
+  delete rejectReasonById.value[requestId];
+}
+
+async function onReject(requestId: string) {
+  await moderationStore.rejectChangeRequest(requestId, rejectReasonById.value[requestId]);
+  delete rejectReasonById.value[requestId];
+}
+
 await callOnce('moderation-catalog-bootstrap', async () => {
   await moderationStore.refresh();
 });
@@ -28,9 +51,8 @@ await callOnce('moderation-catalog-bootstrap', async () => {
 
 <template>
   <main class="min-h-screen pb-12">
-    <!-- Header -->
     <div class="border-b bg-background/80 backdrop-blur-sm">
-      <div class="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+      <div class="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-4">
           <Button as-child variant="ghost" size="icon" class="h-8 w-8">
             <NuxtLink to="/">
@@ -38,8 +60,8 @@ await callOnce('moderation-catalog-bootstrap', async () => {
             </NuxtLink>
           </Button>
           <div>
-            <h1 class="text-lg font-semibold">Catalog Moderation</h1>
-            <p class="text-xs text-muted-foreground">Review and manage product listings</p>
+            <h1 class="text-lg font-semibold">Catalog moderation</h1>
+            <p class="text-xs text-muted-foreground">Review listings and seller change requests</p>
           </div>
         </div>
 
@@ -48,9 +70,9 @@ await callOnce('moderation-catalog-bootstrap', async () => {
             <Shield class="size-3" />
             Moderator
           </Badge>
-          <Button 
-            variant="ghost" 
-            size="sm" 
+          <Button
+            variant="ghost"
+            size="sm"
             class="gap-2"
             :disabled="moderationStore.busy"
             @click="moderationStore.refresh"
@@ -62,19 +84,21 @@ await callOnce('moderation-catalog-bootstrap', async () => {
       </div>
     </div>
 
-    <!-- Content -->
-    <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+    <div class="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       <Card class="surface-panel">
         <CardHeader>
           <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <Package class="size-5 text-muted-foreground" />
-              <CardTitle>All Products</CardTitle>
+            <div>
+              <CardTitle>Moderation queue</CardTitle>
+              <CardDescription>Products and pending seller change requests</CardDescription>
             </div>
-            <Badge variant="outline">{{ moderationStore.items.length }} items</Badge>
+            <div class="flex items-center gap-2">
+              <Badge variant="outline">{{ moderationStore.items.length }} products</Badge>
+              <Badge variant="outline">{{ moderationStore.changeRequests.length }} requests</Badge>
+            </div>
           </div>
-          <CardDescription>Block or unblock products from the catalog</CardDescription>
         </CardHeader>
+
         <CardContent>
           <Alert v-if="moderationStore.errorText" variant="destructive" class="mb-4">
             <AlertCircle class="size-4" />
@@ -82,54 +106,128 @@ await callOnce('moderation-catalog-bootstrap', async () => {
             <AlertDescription>{{ moderationStore.errorText }}</AlertDescription>
           </Alert>
 
-          <div v-if="moderationStore.items.length === 0" class="py-8 text-center text-muted-foreground">
-            <Package class="mx-auto mb-2 size-8" />
-            <p>No products to moderate.</p>
-          </div>
+          <Tabs default-value="products" class="space-y-4">
+            <TabsList>
+              <TabsTrigger value="products" class="gap-1.5">
+                <Package class="size-4" />
+                Products
+              </TabsTrigger>
+              <TabsTrigger value="changes" class="gap-1.5">
+                <GitCompareArrows class="size-4" />
+                Change requests
+              </TabsTrigger>
+            </TabsList>
 
-          <div v-else class="space-y-3">
-            <article
-              v-for="item in moderationStore.items"
-              :key="item.id"
-              class="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
-              :class="item.status === 'BLOCKED' ? 'border-destructive/30 bg-destructive/5' : ''"
-            >
-              <div class="min-w-0 space-y-1">
-                <p class="font-medium" :class="item.status === 'BLOCKED' ? 'line-through text-muted-foreground' : ''">
-                  {{ item.title }}
-                </p>
-                <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <span class="font-mono text-xs">{{ item.id }}</span>
-                  <span class="text-border">|</span>
-                  <span class="flex items-center gap-1">
-                    <Cherry class="size-3.5 text-primary" />
-                    {{ (item.priceMinor / 100).toLocaleString() }} RUB
-                  </span>
+            <TabsContent value="products" class="space-y-3">
+              <div v-if="moderationStore.items.length === 0" class="py-8 text-center text-muted-foreground">
+                <Package class="mx-auto mb-2 size-8" />
+                <p>No products to moderate.</p>
+              </div>
+
+              <article
+                v-for="item in moderationStore.items"
+                :key="item.id"
+                class="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+                :class="item.status === 'BLOCKED' ? 'border-destructive/30 bg-destructive/5' : ''"
+              >
+                <div class="min-w-0 space-y-1">
+                  <p class="font-medium" :class="item.status === 'BLOCKED' ? 'line-through text-muted-foreground' : ''">
+                    {{ item.title }}
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <span class="font-mono text-xs">{{ item.id }}</span>
+                    <span class="text-border">|</span>
+                    <span class="flex items-center gap-1">
+                      <Cherry class="size-3.5 text-primary" />
+                      {{ (item.priceMinor / 100).toLocaleString() }} RUB
+                    </span>
+                  </div>
                 </div>
+
+                <div class="flex items-center gap-3">
+                  <Badge :variant="item.status === 'BLOCKED' ? 'destructive' : 'secondary'" class="gap-1">
+                    <Ban v-if="item.status === 'BLOCKED'" class="size-3" />
+                    <CheckCircle2 v-else class="size-3" />
+                    {{ item.status ?? 'ACTIVE' }}
+                  </Badge>
+
+                  <Button
+                    :data-testid="`moderation-toggle-${item.id}`"
+                    :variant="item.status === 'BLOCKED' ? 'default' : 'destructive'"
+                    size="sm"
+                    :disabled="moderationStore.busy"
+                    @click="onToggle(item)"
+                  >
+                    {{ item.status === 'BLOCKED' ? 'Unblock' : 'Block' }}
+                  </Button>
+                </div>
+              </article>
+            </TabsContent>
+
+            <TabsContent value="changes" class="space-y-3">
+              <div v-if="moderationStore.changeRequests.length === 0" class="py-8 text-center text-muted-foreground">
+                <MessageSquareWarning class="mx-auto mb-2 size-8" />
+                <p>No pending change requests.</p>
               </div>
 
-              <div class="flex items-center gap-3">
-                <Badge 
-                  :variant="item.status === 'BLOCKED' ? 'destructive' : 'secondary'"
-                  class="gap-1"
-                >
-                  <Ban v-if="item.status === 'BLOCKED'" class="size-3" />
-                  <CheckCircle2 v-else class="size-3" />
-                  {{ item.status ?? 'ACTIVE' }}
-                </Badge>
-                
-                <Button
-                  :data-testid="`moderation-toggle-${item.id}`"
-                  :variant="item.status === 'BLOCKED' ? 'default' : 'destructive'"
-                  size="sm"
-                  :disabled="moderationStore.busy"
-                  @click="onToggle(item)"
-                >
-                  {{ item.status === 'BLOCKED' ? 'Unblock' : 'Block' }}
-                </Button>
-              </div>
-            </article>
-          </div>
+              <article
+                v-for="request in moderationStore.changeRequests"
+                :key="request.id"
+                class="space-y-3 rounded-lg border p-4"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p class="font-medium">Request {{ request.id }}</p>
+                    <p class="text-xs text-muted-foreground">
+                      Product {{ request.productId }} · Seller {{ request.sellerId }} · target version {{ request.requestedVersion }}
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{{ request.status }}</Badge>
+                </div>
+
+                <div class="grid gap-2 rounded-md bg-muted/40 p-3 text-sm">
+                  <div v-if="request.diff.title" class="grid grid-cols-[64px_1fr_1fr] gap-2">
+                    <span class="font-medium text-muted-foreground">Title</span>
+                    <span class="rounded border bg-background px-2 py-1">{{ request.diff.title.from }}</span>
+                    <span class="rounded border border-primary/40 bg-primary/5 px-2 py-1">{{ request.diff.title.to }}</span>
+                  </div>
+                  <div v-if="request.diff.priceMinor" class="grid grid-cols-[64px_1fr_1fr] gap-2">
+                    <span class="font-medium text-muted-foreground">Price</span>
+                    <span class="rounded border bg-background px-2 py-1">{{ request.diff.priceMinor.from }}</span>
+                    <span class="rounded border border-primary/40 bg-primary/5 px-2 py-1">{{ request.diff.priceMinor.to }}</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    v-model="rejectReasonById[request.id]"
+                    :disabled="moderationStore.busy"
+                    placeholder="Reject reason (optional)"
+                    class="sm:max-w-sm"
+                  />
+                  <div class="flex items-center gap-2">
+                    <Button
+                      :data-testid="`change-request-approve-${request.id}`"
+                      size="sm"
+                      :disabled="moderationStore.busy"
+                      @click="onApprove(request.id)"
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      :data-testid="`change-request-reject-${request.id}`"
+                      size="sm"
+                      variant="destructive"
+                      :disabled="moderationStore.busy"
+                      @click="onReject(request.id)"
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
     </div>

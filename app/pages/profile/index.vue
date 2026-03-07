@@ -6,12 +6,18 @@ import ProfilePanel from '~~/app/features/session/ui/ProfilePanel.vue';
 const core = useCore();
 const sessionStore = core.stores.session();
 const amount = ref(10000);
+const route = useRoute();
+const router = useRouter();
 
 definePageMeta({
   middleware: ['auth'],
 });
 
-async function mockTopup() {
+function readQueryParam(value: unknown) {
+  return typeof value === 'string' ? value : undefined;
+}
+
+async function startTopup() {
   if (!sessionStore.wallet) {
     await sessionStore.ensureSessionLoaded(true);
   }
@@ -20,11 +26,49 @@ async function mockTopup() {
     return;
   }
 
-  await sessionStore.mockTopup(amount.value);
+  const result = await sessionStore.startTopupFlow(amount.value);
+  if (result.action !== 'redirect' || !result.redirectUrl || !import.meta.client) {
+    return;
+  }
+
+  const callbackUrl = new URL('/profile', window.location.origin);
+  callbackUrl.searchParams.set('topupId', result.topupId);
+  if (result.provider) {
+    callbackUrl.searchParams.set('provider', result.provider);
+  }
+
+  const redirectUrl = new URL(result.redirectUrl, window.location.origin);
+  if (!redirectUrl.searchParams.has('returnTo')) {
+    redirectUrl.searchParams.set('returnTo', callbackUrl.toString());
+  }
+
+  sessionStore.markTopupRedirecting();
+  await navigateTo(redirectUrl.toString(), { external: true });
+}
+
+async function processTopupReturnFromRoute() {
+  const handled = await sessionStore.handleTopupReturn({
+    topupId: readQueryParam(route.query.topupId),
+    paymentStatus: readQueryParam(route.query.paymentStatus),
+    provider: readQueryParam(route.query.provider),
+  });
+  if (!handled) {
+    return;
+  }
+
+  const query = { ...route.query };
+  delete query.topupId;
+  delete query.paymentStatus;
+  delete query.provider;
+  await router.replace({ query });
 }
 
 await callOnce('profile-session-bootstrap', async () => {
   await sessionStore.ensureSessionLoaded(true);
+});
+
+await callOnce('profile-topup-return', async () => {
+  await processTopupReturnFromRoute();
 });
 </script>
 
@@ -54,7 +98,9 @@ await callOnce('profile-session-bootstrap', async () => {
             :wallet="sessionStore.wallet"
             :amount="amount"
             :topup-state="sessionStore.topupState"
-            @topup="mockTopup"
+            :topup-provider="sessionStore.topupProvider"
+            :topup-error="sessionStore.topupError"
+            @topup="startTopup"
             @update:amount="amount = $event"
           />
         </template>

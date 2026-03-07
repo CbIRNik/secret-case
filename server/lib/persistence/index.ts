@@ -6,9 +6,9 @@ import { prismaRepository } from './prisma-repository';
 let cachedDriver: string | null = null;
 let cachedRepository: PersistenceRepository | null = null;
 
-export function getPersistenceRepository(event: H3Event): PersistenceRepository {
-  const config = useRuntimeConfig(event);
-  const driver = config.mvp.persistenceDriver as string;
+export function getPersistenceRepository(event?: H3Event): PersistenceRepository {
+  const config = event ? useRuntimeConfig(event) : useRuntimeConfig();
+  const driver = String(config.mvp.persistenceDriver ?? 'memory');
 
   if (cachedRepository && cachedDriver === driver) {
     return cachedRepository;

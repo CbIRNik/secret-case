@@ -26,6 +26,8 @@ Base path: `/api/v1`
 - `POST /wallet/topups/:id/confirm`
   - headers: `Idempotency-Key`
   - returns: updated wallet balances
+- `POST /payments/webhook`
+  - provider callback endpoint (updates topup status and commits wallet on success)
 
 ## 4. Catalog
 - `GET /catalog/products?source=&q=&sellerId=&cursor=&limit=`
@@ -35,12 +37,26 @@ Base path: `/api/v1`
 - `PATCH /seller/products/:id`
   - roles: `SELLER|ADMIN`
   - behavior: может создавать `ProductChangeRequest` (delayed moderation path)
+- `POST /catalog/change-requests`
+  - roles: `SELLER|ADMIN`
+  - body: `{ productId, title?, priceMinor? }`
+  - creates pending `ProductChangeRequest`
 - `POST /seller/products/:id/images`
   - upload -> S3
 - `POST /seller/products/:id/block`
   - roles: `MODERATOR|ADMIN`
 - `POST /seller/products/:id/unblock`
   - roles: `MODERATOR|ADMIN`
+- `GET /catalog/moderation/change-requests`
+  - roles: `MODERATOR|ADMIN`
+  - returns pending queue with product diff (before/after)
+- `POST /catalog/moderation/change-requests/:id/approve`
+  - roles: `MODERATOR|ADMIN`
+  - applies patch to `Product` and increments `version`
+- `POST /catalog/moderation/change-requests/:id/reject`
+  - roles: `MODERATOR|ADMIN`
+  - body: `{ reason? }`
+  - stores reject reason on request
 
 ## 5. Spin pricing and execution
 - `POST /spins/quote`
@@ -85,21 +101,32 @@ Base path: `/api/v1`
 ## 7. Group draw
 - `POST /group-draws`
   - roles: `ADMIN`
+- `GET /group-draws`
 - `GET /group-draws/:id`
-- `POST /group-draws/:id/join`
+- `PATCH /group-draws/:id`
+  - roles: `ADMIN`
+- `POST /group-draws/:id/entries`
   - headers: `Idempotency-Key`
 - `POST /group-draws/:id/finalize`
-  - internal/cron
-- `POST /group-draws/:id/extend`
-  - roles: `ADMIN`
-- `POST /group-draws/:id/cancel`
-  - roles: `ADMIN`
+  - roles: `ADMIN` (также используется scheduler)
 
-## 8. AB flags (mock adapter facade)
+## 8. Notifications
+- `GET /notifications?unreadOnly=&limit=`
+  - roles: `BUYER|SELLER|MODERATOR|ADMIN`
+  - returns: `{ items, unreadCount }`
+- `POST /notifications/:id/read`
+  - roles: `BUYER|SELLER|MODERATOR|ADMIN`
+  - marks notification as read (`readAt`)
+- channels:
+  - `in-app` (persisted in `Notification`)
+  - `email` (adapter stub)
+  - `telegram` (uses `NotificationTelegramChat`)
+
+## 9. AB flags (mock adapter facade)
 - `GET /ab/flags`
   - returns assignment/default flags for current user context
 
-## 9. Errors and concurrency
+## 10. Errors and concurrency
 Common status codes:
 - `400` validation
 - `401` unauthorized
@@ -118,7 +145,7 @@ Conflict payload example:
 }
 ```
 
-## 10. Eden contract notes
+## 11. Eden contract notes
 - Endpoint schemas должны быть объявлены в Elysia route definitions.
 - Eden client используется в Nuxt для строгой типизации запросов/ответов.
 - DTO можно держать рядом с backend-контрактами, отдельный shared package не обязателен на старте.

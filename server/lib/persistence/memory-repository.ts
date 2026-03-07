@@ -1,7 +1,9 @@
 import {
+  blockUser,
   commitTopup,
   createSession,
   createTopup,
+  createAuditLog,
   createUser,
   findSession,
   findTopup,
@@ -9,18 +11,27 @@ import {
   findUserById,
   getIdempotency,
   getWallet,
+  listStaleTopups,
   listSpins,
+  listUsers,
+  listUserTopups,
+  sumUserTopupsAmountMoneyMinor,
   listWalletEntries,
   pushSpin,
   pushWalletEntry,
   saveIdempotency,
+  setTopupPaymentContext,
+  updateTopupStatus,
 } from "../m1-store"
 import type { GiftRecord, PersistenceRepository, PromoRecord } from "./contract"
+import type { NotificationRecord } from "../m1-types"
 
 type MemoryDiscountState = {
   promoRecords: Map<string, PromoRecord>
   giftRecords: Map<string, GiftRecord>
   giftRedemptions: Map<string, Set<string>>
+  notificationsByUser: Map<string, NotificationRecord[]>
+  notificationSeq: number
 }
 
 declare global {
@@ -68,16 +79,21 @@ const state: MemoryDiscountState = globalThis.__sbMemoryDiscountState ?? {
     ],
   ]),
   giftRedemptions: new Map<string, Set<string>>(),
+  notificationsByUser: new Map<string, NotificationRecord[]>(),
+  notificationSeq: 0,
 }
 
 globalThis.__sbMemoryDiscountState = state
 
 const normalizeCode = (code: string) => code.trim().toUpperCase()
+const nextNotificationId = () => `ntf_${Date.now()}_${++state.notificationSeq}`
 
 export const memoryRepository: PersistenceRepository = {
   createUser: async (input) => createUser(input),
   findUserById: async (userId) => findUserById(userId),
   findUserByEmail: async (email) => findUserByEmail(email),
+  listUsers: async () => listUsers(),
+  blockUser: async (userId) => blockUser(userId),
   createSession: async (userId) => createSession(userId),
   findSession: async (token) => findSession(token),
   getWallet: async (userId) => getWallet(userId),
@@ -86,6 +102,16 @@ export const memoryRepository: PersistenceRepository = {
   createTopup: async (input) => createTopup(input),
   findTopup: async (topupId) => findTopup(topupId),
   commitTopup: async (topupId) => commitTopup(topupId),
+  setTopupPaymentContext: async (topupId, input) =>
+    setTopupPaymentContext({
+      topupId,
+      ...input,
+    }),
+  updateTopupStatus: async (topupId, status) => updateTopupStatus(topupId, status),
+  listUserTopups: async (userId, input) => listUserTopups(userId, input),
+  sumUserTopupsAmountMoneyMinor: async (userId, input) =>
+    sumUserTopupsAmountMoneyMinor(userId, input),
+  listStaleTopups: async (input) => listStaleTopups(input),
   getIdempotency: async (route, userId, key) =>
     getIdempotency(route, userId, key),
   saveIdempotency: async (record) => {
@@ -134,5 +160,47 @@ export const memoryRepository: PersistenceRepository = {
     if (gift) {
       gift.usesCount += 1
     }
+  },
+  createNotification: async (input) => {
+    const row: NotificationRecord = {
+      id: nextNotificationId(),
+      userId: input.userId,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      metadata: input.metadata,
+      read: false,
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    }
+    const existing = state.notificationsByUser.get(input.userId) ?? []
+    existing.unshift(row)
+    state.notificationsByUser.set(input.userId, existing)
+    return row
+  },
+  listNotifications: async (userId, options) => {
+    const items = state.notificationsByUser.get(userId) ?? []
+    const filtered = options?.unreadOnly ? items.filter((item) => !item.read) : items
+    const limit = options?.limit && options.limit > 0 ? options.limit : 20
+    return filtered.slice(0, limit)
+  },
+  markNotificationAsRead: async (userId, notificationId) => {
+    const items = state.notificationsByUser.get(userId) ?? []
+    const target = items.find((item) => item.id === notificationId) ?? null
+    if (!target) {
+      return null
+    }
+    if (!target.read) {
+      target.read = true
+      target.readAt = new Date().toISOString()
+    }
+    return target
+  },
+  getUnreadNotificationsCount: async (userId) => {
+    const items = state.notificationsByUser.get(userId) ?? []
+    return items.filter((item) => !item.read).length
+  },
+  createAuditLog: async (input) => {
+    createAuditLog(input)
   },
 }

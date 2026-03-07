@@ -57,12 +57,21 @@ bun run prisma:seed
 bun run dev:prisma
 ```
 
-## AB flags (mock)
-- Endpoint: `GET /api/v1/ab/flags?keys=flag_a,flag_b`
-- Current mock defaults:
-  - `spin_button_variant=primary`
-  - `spin_blink_enabled=true`
-  - `spin_animation_speed_ms=800`
+## AB platform integration
+- Flags endpoint: `GET /api/v1/ab/flags?keys=flag_a,flag_b`
+- Relay endpoint: `POST /api/ab/<service>/<method>` (alias `POST /api/v1/ab/<service>/<method>`).
+- Env:
+  - `AB_PLATFORM_ENABLED=true|false`
+  - `AB_PLATFORM_BASE_URL=http://localhost:8080`
+  - `AB_REGISTER_ON_STARTUP=true|false`
+- Seed real platform dictionaries manually:
+  - `AB_PLATFORM_BASE_URL=http://localhost:8080 bun run ab:seed`
+- Default roadmap flags in mock fallback:
+  - `group_draw_underfill_action=extend`
+  - `spin_cta_variant=default`
+  - `spin_animation_variant=default`
+  - `promo_badge_variant=default`
+  - `show_price_breakdown=true`
 
 ## Reliability guards
 - Critical operations with `Idempotency-Key`:
@@ -75,10 +84,37 @@ bun run dev:prisma
   - `ANTI_FRAUD_MAX_TOPUP_MINOR=3000000`
   - `ANTI_FRAUD_MAX_SPIN_ITEMS=20`
   - `ANTI_FRAUD_MAX_GIFT_REDEEMS_PER_MINUTE=20`
+  - `ANTI_FRAUD_MAX_SPINS_PER_MINUTE=30`
+  - `ANTI_FRAUD_NEW_ACCOUNT_COOLDOWN_MINUTES=10`
+  - `ANTI_FRAUD_MAX_DEVICES_PER_DAY=5`
+  - `ANTI_FRAUD_ALLOWED_COUNTRIES=RU`
+  - `ANTI_FRAUD_MANUAL_REVIEW_RISK_SCORE=60`
+  - `ANTI_FRAUD_REJECT_RISK_SCORE=80`
+  - `ANTI_FRAUD_AUTO_BLOCK_RISK_SCORE=90`
+- Admin anti-fraud endpoints:
+  - `GET /api/v1/admin/users`
+  - `POST /api/v1/admin/users/:id/block`
+  - `GET /api/v1/admin/anti-fraud/signals`
+
+## Observability
+- Structured JSON logs are enabled for all requests (with `x-request-id`, method, route, userId when available).
+- Request id middleware accepts incoming `X-Request-Id` or generates one automatically.
+- Health and metrics endpoints:
+  - `GET /api/health` — readiness (DB + Redis check)
+  - `GET /api/health/live` — liveness
+  - `GET /api/metrics` — Prometheus format (`spins_total`, `topups_total`, `errors_total`, `response_time`)
+- Error tracking:
+  - set `SENTRY_DSN` to enable Sentry for frontend and backend
+  - frontend global error boundary is implemented via Nuxt plugin + `app/error.vue`
+- Redis-backed infra:
+  - `REDIS_URL=redis://localhost:6379`
+  - `GLOBAL_RATE_LIMIT_PER_MINUTE=100` (per IP)
+  - `MUTATION_RATE_LIMIT_PER_MINUTE=20` (per user)
+  - Redis powers anti-fraud gift RL, catalog/session cache, and BullMQ queues
 
 ## File storage (local + S3)
 - Upload endpoint (seller/admin): `POST /api/v1/files/upload`
-- Body: `{ "filename": string, "contentBase64": string, "contentType"?: string }`
+- Body: `multipart/form-data` with `file` (`image/*`, max `5MB`), response includes original URL + `thumb`/`medium` variants
 - Local mode returns public URL under: `/api/v1/files/<key>`
 - Env:
   - `STORAGE_PROVIDER=local|s3`
@@ -97,7 +133,7 @@ Run container (app only):
 docker run --rm -p 3000:3000 --env-file .env secret-set:dev
 ```
 
-## Docker Compose (app + postgres)
+## Docker Compose (app + postgres + redis)
 Start stack:
 ```bash
 cp .env.example .env
@@ -149,3 +185,24 @@ git checkout <commit>
 ```bash
 git checkout main
 ```
+
+## CI/CD and deploy baseline
+- CI pipeline (`.github/workflows/ci.yml`) runs:
+  - `bun run lint`
+  - `bunx nuxi typecheck`
+  - `bun run test:unit` (Vitest, `tests/unit/*`)
+  - Playwright E2E with docker-compose app stack and artifact upload
+- Staging + preview deploy (`.github/workflows/deploy-staging.yml`):
+  - Auto deploy on `main` and preview deploys for PR namespaces
+  - Image build/push to GHCR + `kubectl apply` manifests
+- Production deploy (`.github/workflows/deploy-production.yml`):
+  - Manual dispatch with image tag
+  - Rolling update + backup cronjob apply
+
+## Infra manifests
+K8s base manifests are in `infra/k8s/base/`:
+- `deployment.yaml` (rolling update + DB migration initContainer)
+- `service.yaml`, `ingress.yaml` (TLS + cache headers)
+- `configmap.yaml`, `secret.example.yaml`
+- `hpa.yaml`
+- `backup-cronjob.yaml`

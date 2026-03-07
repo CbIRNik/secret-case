@@ -1,19 +1,18 @@
-import { defineEventHandler } from 'h3';
-import { getPrismaClient } from '../lib/persistence/prisma-client';
+import { checkDbHealth, checkRedisHealth } from "~~/server/lib/observability/health"
+import { setResponseStatus } from "h3"
 
-export default defineEventHandler(async () => {
-  const checks: any = { uptime_ms: process.uptime() * 1000 };
-  // DB check
-  try {
-    const prisma = getPrismaClient();
-    // simple query
-    await prisma.$queryRaw`SELECT 1`;
-    checks.db = { ok: true };
-  } catch (e: any) {
-    checks.db = { ok: false, error: e?.message || String(e) };
+export default defineEventHandler(async (event) => {
+  const [db, redis] = await Promise.all([checkDbHealth(event), checkRedisHealth()])
+  const ok = db.status === "ok" && redis.status !== "fail"
+
+  setResponseStatus(event, ok ? 200 : 503)
+
+  return {
+    status: ok ? "ok" : "degraded",
+    checks: {
+      db,
+      redis,
+    },
+    timestamp: new Date().toISOString(),
   }
-
-  const healthy = Object.values(checks).every((v: any) => (v && v.ok) || v === undefined || typeof v === 'number');
-
-  return { status: healthy ? 'ok' : 'degraded', checks };
-});
+})

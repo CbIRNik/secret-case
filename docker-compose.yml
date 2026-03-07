@@ -1,4 +1,16 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: secret-set-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:16-alpine
     container_name: secret-set-postgres
@@ -24,11 +36,14 @@ services:
     container_name: secret-set-app
     restart: unless-stopped
     depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
     environment:
       MVP_PERSISTENCE_DRIVER: ${MVP_PERSISTENCE_DRIVER:-prisma}
       DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       NUXT_HOST: 0.0.0.0
       NUXT_PORT: 3000
     ports:
@@ -48,11 +63,14 @@ services:
     restart: unless-stopped
     profiles: ['prod']
     depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
     environment:
       MVP_PERSISTENCE_DRIVER: ${MVP_PERSISTENCE_DRIVER:-prisma}
       DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       NUXT_HOST: 0.0.0.0
       NUXT_PORT: 3000
     ports:

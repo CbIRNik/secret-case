@@ -1,55 +1,115 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Cherry, ArrowLeft } from 'lucide-vue-next';
-import { Button } from '~/components/ui/button';
-import SpinControls from '~~/app/features/spin/ui/SpinControls.vue';
-import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue';
+import { watch } from 'vue'
+import { Cherry, ArrowLeft } from 'lucide-vue-next'
+import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
+import SpinControls from '~~/app/features/spin/ui/SpinControls.vue'
+import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue'
 
-const core = useCore();
-const spinStore = core.stores.spinComposer();
-const abStore = core.stores.abFlags();
+const core = useCore()
+const spinStore = core.stores.spinComposer()
+const abStore = core.stores.abFlags()
+const isOnline = useOnline()
+const { t } = useI18n()
+const { pushToast } = useAppToast()
 
 definePageMeta({
   middleware: ['auth'],
-});
+})
 
-// Extended store with exclusion support
-const excludedIds = ref<string[]>([]);
-
-const activeCount = computed(() => {
-  return spinStore.selectedIds.filter(id => !excludedIds.value.includes(id)).length;
-});
+const lastAction = ref<'quote' | 'spin' | null>(null)
 
 function handleAdd(productId: string) {
-  spinStore.addToSpin(productId);
+  spinStore.addToSpin(productId)
 }
 
 function handleRemove(productId: string) {
-  spinStore.selectedIds = spinStore.selectedIds.filter(id => id !== productId);
-  excludedIds.value = excludedIds.value.filter(id => id !== productId);
+  spinStore.removeFromSpin(productId)
 }
 
 function handleExclude(productId: string) {
-  if (!excludedIds.value.includes(productId)) {
-    excludedIds.value.push(productId);
-  }
+  spinStore.excludeItem(productId)
 }
 
 function handleInclude(productId: string) {
-  excludedIds.value = excludedIds.value.filter(id => id !== productId);
+  spinStore.includeItem(productId)
 }
+
+async function handleQuote() {
+  if (!isOnline.value) {
+    return
+  }
+  lastAction.value = 'quote'
+  await spinStore.fetchQuote()
+}
+
+async function handleSpin() {
+  if (!isOnline.value) {
+    return
+  }
+  lastAction.value = 'spin'
+  await spinStore.submitSpin()
+}
+
+async function retryQuote() {
+  await handleQuote()
+}
+
+async function retrySpin() {
+  if (spinStore.quote) {
+    await handleSpin()
+    return
+  }
+  await handleQuote()
+}
+
+watch(
+  () => spinStore.errorText,
+  (value) => {
+    if (!value) {
+      return
+    }
+    pushToast({
+      title: t('toast.requestFailed'),
+      description: value,
+      variant: 'destructive',
+    })
+  },
+)
+
+watch(
+  isOnline,
+  (online, prev) => {
+    if (prev === undefined || online === prev) {
+      return
+    }
+
+    if (online) {
+      pushToast({ title: t('toast.online') })
+      if (lastAction.value === 'quote') {
+        void retryQuote()
+      }
+    } else {
+      pushToast({
+        title: t('toast.offline'),
+        description: t('toast.offlineDesc'),
+        variant: 'destructive',
+      })
+    }
+  },
+  { immediate: true },
+)
 
 await callOnce('spin-compose-bootstrap', async () => {
   await Promise.all([
-    abStore.load(['spin_button_variant']),
+    abStore.load(['spin_button_variant', 'spin_animation_variant']),
     spinStore.loadProducts(),
-  ]);
-});
+  ])
+})
 </script>
 
 <template>
   <main class="min-h-screen pb-12">
-    <!-- Header -->
     <div class="border-b bg-background/80 backdrop-blur-sm">
       <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-4">
@@ -59,27 +119,31 @@ await callOnce('spin-compose-bootstrap', async () => {
             </NuxtLink>
           </Button>
           <div>
-            <h1 class="text-lg font-semibold">Case Builder</h1>
-            <p class="text-xs text-muted-foreground">Select items, exclude some, spin to win</p>
+            <h1 class="text-lg font-semibold">{{ t('seo.route.spin') }}</h1>
+            <p class="text-xs text-muted-foreground">{{ t('seo.defaultDescription') }}</p>
           </div>
         </div>
         <div class="berry-badge">
           <Cherry class="size-4" />
-          <span>Fair 1/N Odds</span>
+          <span>{{ t('spin.equalOdds') }}</span>
         </div>
       </div>
     </div>
 
-    <!-- Main Content -->
     <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <Alert v-if="!isOnline" variant="destructive" class="mb-4 border-warning/50 bg-warning/10 text-foreground">
+        <AlertTitle>{{ t('spin.offlineTitle') }}</AlertTitle>
+        <AlertDescription>{{ t('spin.offlineDescription') }}</AlertDescription>
+      </Alert>
+
       <div class="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <!-- Left: Products -->
         <div class="space-y-6">
-          <SpinProductsList 
-            :products="spinStore.products" 
+          <SpinProductsList
+            :products="spinStore.products"
             :selected-ids="spinStore.selectedIds"
-            :excluded-ids="excludedIds"
+            :excluded-ids="spinStore.excludedIds"
             :max-items="20"
+            :loading="spinStore.loading"
             @add="handleAdd"
             @remove="handleRemove"
             @exclude="handleExclude"
@@ -87,20 +151,25 @@ await callOnce('spin-compose-bootstrap', async () => {
           />
         </div>
 
-        <!-- Right: Controls (Sticky) -->
         <div>
           <SpinControls
             :selected-count="spinStore.selectedCount"
-            :excluded-count="excludedIds.length"
+            :excluded-count="spinStore.excludedIds.length"
             :promo-code="spinStore.promoCode"
             :gift-code="spinStore.giftCode"
             :spinning="spinStore.spinning"
+            :loading="spinStore.loading"
+            :quote-loading="spinStore.quoteLoading"
+            :offline="!isOnline"
             :error-text="spinStore.errorText"
             :quote="spinStore.quote"
             :spin-result="spinStore.spinResult"
             :cta-variant="abStore.getStringFlag('spin_button_variant', 'primary') as 'primary' | 'secondary'"
-            @quote="spinStore.fetchQuote"
-            @spin="spinStore.submitSpin"
+            :animation-variant="abStore.getStringFlag('spin_animation_variant', 'wheel') as 'wheel' | 'cards'"
+            @quote="handleQuote"
+            @spin="handleSpin"
+            @retry-quote="retryQuote"
+            @retry-spin="retrySpin"
             @update:promo-code="spinStore.promoCode = $event"
             @update:gift-code="spinStore.giftCode = $event"
           />

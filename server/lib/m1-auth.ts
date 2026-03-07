@@ -3,6 +3,10 @@ import type { H3Event } from "h3"
 import { getPersistenceRepository } from "./persistence"
 import type { User } from "./m1-types"
 import { getBetterAuth } from "./better-auth"
+import {
+  getCacheValue,
+  setCacheValue,
+} from "~~/server/lib/cache"
 
 async function ensureBetterAuthUserProfile(userId: string, event: H3Event) {
   const [{ getPrismaClient }, prismaClientPkg] = await Promise.all([
@@ -84,12 +88,21 @@ export async function getCurrentUser(event: H3Event): Promise<User | null> {
     return null
   }
 
+  const sessionCacheKey = `session:user:${token}`
+  const cachedUser = await getCacheValue<User | null>(event, sessionCacheKey)
+  if (typeof cachedUser !== "undefined") {
+    return cachedUser
+  }
+
   const session = await repository.findSession(token)
   if (!session) {
+    await setCacheValue(event, sessionCacheKey, null, 30)
     return null
   }
 
-  return repository.findUserById(session.userId)
+  const user = await repository.findUserById(session.userId)
+  await setCacheValue(event, sessionCacheKey, user, 300)
+  return user
 }
 
 export async function requireUser(event: H3Event): Promise<User> {
@@ -98,6 +111,11 @@ export async function requireUser(event: H3Event): Promise<User> {
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" })
   }
 
+  if (user.status === "BLOCKED" || user.blockedAt) {
+    throw createError({ statusCode: 403, statusMessage: "Account is blocked" })
+  }
+
+  event.context.userId = user.id
   return user
 }
 
@@ -125,4 +143,8 @@ export async function requireSellerRole(event: H3Event): Promise<User> {
 
 export async function requireModeratorRole(event: H3Event): Promise<User> {
   return requireAnyRole(event, ["MODERATOR", "ADMIN"])
+}
+
+export async function requireAdminRole(event: H3Event): Promise<User> {
+  return requireAnyRole(event, ["ADMIN"])
 }

@@ -9,6 +9,7 @@ interface ProductRow {
   title: string;
   priceMinor: number;
   status?: string;
+  source?: 'LOCAL' | 'WB';
 }
 
 const props = defineProps<{
@@ -52,7 +53,10 @@ watch(
       >
         <div class="flex items-center justify-between">
           <span data-testid="seller-product-row">{{ item.title }} | {{ item.priceMinor }}</span>
-          <Badge variant="outline">{{ item.status ?? 'ACTIVE' }}</Badge>
+          <div class="flex items-center gap-2">
+            <Badge :data-testid="`seller-product-source-${index}`" variant="secondary">{{ item.source ?? 'LOCAL' }}</Badge>
+            <Badge variant="outline">{{ item.status ?? 'ACTIVE' }}</Badge>
+          </div>
         </div>
         <div class="grid gap-2 sm:grid-cols-[1fr_10rem_auto]">
           <Input

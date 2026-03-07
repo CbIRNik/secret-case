@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { StorageAdapter } from './contract';
 
@@ -7,8 +7,10 @@ function normalizeKey(key: string) {
 }
 
 export function createLocalStorageAdapter(baseDir: string): StorageAdapter {
+  const getUrl = (key: string) => `/api/v1/files/${encodeURI(normalizeKey(key))}`;
+
   return {
-    async uploadObject(input) {
+    async upload(input) {
       const safeKey = normalizeKey(input.key);
       const targetPath = join(baseDir, safeKey);
       await mkdir(dirname(targetPath), { recursive: true });
@@ -16,10 +18,16 @@ export function createLocalStorageAdapter(baseDir: string): StorageAdapter {
 
       return {
         key: safeKey,
-        url: `/api/v1/files/${encodeURI(safeKey)}`,
+        url: getUrl(safeKey),
         contentType: input.contentType,
         size: input.body.byteLength,
       };
+    },
+    getUrl,
+    async delete(key) {
+      const safeKey = normalizeKey(key);
+      const targetPath = join(baseDir, safeKey);
+      await rm(targetPath, { force: true });
     },
   };
 }

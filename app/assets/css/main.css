@@ -182,6 +182,10 @@
 }
 
 @layer components {
+  .skip-link {
+    @apply absolute left-3 top-3 z-[120] -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-transform focus:translate-y-0;
+  }
+
   .app-shell {
     background-image:
       radial-gradient(ellipse 80% 50% at 50% -20%, color-mix(in oklch, var(--primary) 8%, transparent), transparent),
@@ -259,6 +263,23 @@
   .stat-label {
     @apply text-sm text-muted-foreground;
   }
+
+  .spin-cards-animation {
+    @apply relative flex h-16 w-20 items-center justify-center;
+  }
+
+  .spin-card-face {
+    @apply absolute h-12 w-8 rounded-md border border-primary/50 bg-primary/10;
+    animation: card-spin 900ms ease-in-out infinite;
+  }
+
+  .spin-card-face-delay {
+    animation-delay: 200ms;
+  }
+
+  .spin-card-face-delay-2 {
+    animation-delay: 400ms;
+  }
 }
 
 @layer utilities {
@@ -302,5 +323,28 @@
 
   .gradient-berry {
     background: linear-gradient(135deg, var(--primary) 0%, color-mix(in oklch, var(--primary) 80%, oklch(0.6 0.2 320)) 100%);
+  }
+
+  @keyframes card-spin {
+    0%,
+    100% {
+      transform: translateX(0) rotate(0deg);
+      opacity: 0.5;
+    }
+    50% {
+      transform: translateX(18px) rotate(14deg);
+      opacity: 1;
+    }
+  }
+
+  .toast-slide-enter-active,
+  .toast-slide-leave-active {
+    transition: all 160ms ease;
+  }
+
+  .toast-slide-enter-from,
+  .toast-slide-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
