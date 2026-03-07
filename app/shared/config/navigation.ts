@@ -8,14 +8,14 @@ export type AppNavLink = {
 }
 
 export const appNavLinks: AppNavLink[] = [
-  { to: "/", label: "Обзор" },
+  { to: "/", label: "Catalog" },
   {
     to: "/spin/compose",
-    label: "Крутка",
+    label: "Spin",
     requiresAuth: true,
     roles: ["BUYER", "ADMIN"],
   },
-  { to: "/profile/history", label: "История", requiresAuth: true },
+  { to: "/profile/history", label: "History", requiresAuth: true },
   {
     to: "/seller/catalog",
     label: "Seller",
@@ -24,8 +24,14 @@ export const appNavLinks: AppNavLink[] = [
   },
   {
     to: "/moderation/catalog",
-    label: "Mod",
+    label: "Moderation",
     requiresAuth: true,
     roles: ["MODERATOR", "ADMIN"],
+  },
+  {
+    to: "/admin/settings",
+    label: "Settings",
+    requiresAuth: true,
+    roles: ["ADMIN"],
   },
 ]

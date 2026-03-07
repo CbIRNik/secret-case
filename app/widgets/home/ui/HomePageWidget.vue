@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ArrowRight, ChevronLeft, ChevronRight, Flame, Search, SlidersHorizontal, Star } from 'lucide-vue-next';
+import { ArrowRight, ChevronLeft, ChevronRight, Cherry, Sparkles, Shield, Zap, TrendingUp, Search, LayoutGrid, List } from 'lucide-vue-next';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
@@ -12,13 +12,7 @@ type HeroSlide = {
   subtitle: string;
   cta: string;
   ctaLink: string;
-  emoji: string;
-};
-
-type CatalogCategory = {
-  id: string;
-  name: string;
-  emoji: string;
+  highlight: string;
 };
 
 const core = useCore();
@@ -27,89 +21,76 @@ const catalogStore = core.stores.catalog();
 const slides: HeroSlide[] = [
   {
     id: 1,
-    title: 'Каталог подарков с игровой механикой',
-    subtitle: 'Соберите кейс, получите quote и запустите розыгрыш по прозрачной схеме 1/N.',
-    cta: 'Собрать кейс',
+    title: 'Build Your Case, Spin for Prizes',
+    subtitle: 'Select up to 20 items, get a transparent quote, and spin with provably fair 1/N odds. Every spin is recorded and verifiable.',
+    cta: 'Start Building',
     ctaLink: '/spin/compose',
-    emoji: '🎁',
+    highlight: 'Fair Play Guaranteed',
   },
   {
     id: 2,
-    title: 'Только предсказуемый flow',
-    subtitle: 'Цена и скидки фиксируются до списания. Конфликты товаров показываются прямо в UI.',
-    cta: 'Открыть историю',
+    title: 'Transparent Pricing, No Surprises',
+    subtitle: 'Prices are locked before you spin. See exactly what you pay: average item price plus a small commission. No hidden fees.',
+    cta: 'View History',
     ctaLink: '/profile/history',
-    emoji: '📊',
+    highlight: 'Price Breakdown Included',
   },
   {
     id: 3,
-    title: 'Профиль и баланс отдельно',
-    subtitle: 'Кошелек, роли и все действия пользователя доступны в отдельной странице профиля.',
-    cta: 'Перейти в профиль',
+    title: 'Your Wallet, Your Control',
+    subtitle: 'Top up your berry balance, track every transaction, and manage your spin history all in one place.',
+    cta: 'Open Profile',
     ctaLink: '/profile',
-    emoji: '👤',
+    highlight: 'Full Ledger Access',
   },
 ];
 
-const fallbackSlide: HeroSlide = {
-  id: 0,
-  title: 'Каталог и spin flow',
-  subtitle: 'Соберите кейс и запустите розыгрыш по правилам MVP.',
-  cta: 'Открыть крутку',
-  ctaLink: '/spin/compose',
-  emoji: '🎁',
-};
-
-const defaultCategories: CatalogCategory[] = [
-  { id: 'all', name: 'Все', emoji: '🧺' },
-  { id: 'tech', name: 'Техника', emoji: '📱' },
-  { id: 'fashion', name: 'Одежда', emoji: '👕' },
-  { id: 'home', name: 'Дом', emoji: '🏠' },
-  { id: 'beauty', name: 'Красота', emoji: '✨' },
+const features = [
+  {
+    icon: Shield,
+    title: 'Provably Fair',
+    description: 'Every spin uses verifiable 1/N probability. No weighted outcomes.',
+  },
+  {
+    icon: Zap,
+    title: 'Instant Results',
+    description: 'Spin results are determined and recorded immediately.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Gift Codes',
+    description: 'Redeem gift codes for bonus berries on your spins.',
+  },
 ];
 
 const currentSlide = ref(0);
 const selectedCategory = ref('all');
 const searchQuery = ref('');
-const sortBy = ref<'popular' | 'price_asc' | 'price_desc' | 'title'>('popular');
+const sortBy = ref<'popular' | 'price_asc' | 'price_desc'>('popular');
 const viewMode = ref<'grid' | 'list'>('grid');
 const sliderPaused = ref(false);
 
 let heroTimer: ReturnType<typeof setInterval> | null = null;
 
 const slideCount = slides.length;
-const activeSlide = computed<HeroSlide>(() => {
-  if (slideCount === 0) {
-    return fallbackSlide;
-  }
-
-  return slides[currentSlide.value] || slides[0] || fallbackSlide;
-});
+const activeSlide = computed<HeroSlide>(() => slides[currentSlide.value] || slides[0]);
 const allItems = computed(() => catalogStore.items);
 
-const categories = computed<CatalogCategory[]>(() => {
-  if (!allItems.value.length) {
-    return defaultCategories;
-  }
-
-  // Build lightweight pseudo-categories from titles to mimic marketplace discovery UX.
+const categories = computed(() => {
+  const result = [{ id: 'all', name: 'All Items' }];
   const has = (matcher: RegExp) => allItems.value.some((item: { title: string }) => matcher.test(item.title.toLowerCase()));
-  const result: CatalogCategory[] = [{ id: 'all', name: 'Все', emoji: '🧺' }];
-
-  if (has(/iphone|samsung|xiaomi|mac|ноут|смарт|науш|playstation|камера|электр/)) {
-    result.push({ id: 'tech', name: 'Техника', emoji: '📱' });
+  
+  if (has(/iphone|samsung|xiaomi|mac|laptop|smart|phone|camera|electronic/i)) {
+    result.push({ id: 'tech', name: 'Tech' });
   }
-  if (has(/футбол|кросс|джинс|куртк|пальто|кед|плать|одеж/)) {
-    result.push({ id: 'fashion', name: 'Одежда', emoji: '👕' });
+  if (has(/shirt|jeans|jacket|dress|shoes|fashion/i)) {
+    result.push({ id: 'fashion', name: 'Fashion' });
   }
-  if (has(/дом|кухн|кресл|диван|ламп|посуда|мебел|текстил/)) {
-    result.push({ id: 'home', name: 'Дом', emoji: '🏠' });
+  if (has(/home|kitchen|furniture|decor/i)) {
+    result.push({ id: 'home', name: 'Home' });
   }
-  if (has(/крем|уход|парф|космет|beauty|сыворот/)) {
-    result.push({ id: 'beauty', name: 'Красота', emoji: '✨' });
-  }
-
-  return result.length > 1 ? result : defaultCategories;
+  
+  return result;
 });
 
 const filteredItems = computed(() => {
@@ -122,10 +103,9 @@ const filteredItems = computed(() => {
 
   if (selectedCategory.value !== 'all') {
     const map: Record<string, RegExp> = {
-      tech: /iphone|samsung|xiaomi|mac|ноут|смарт|науш|playstation|камера|электр/,
-      fashion: /футбол|кросс|джинс|куртк|пальто|кед|плать|одеж/,
-      home: /дом|кухн|кресл|диван|ламп|посуда|мебел|текстил/,
-      beauty: /крем|уход|парф|космет|beauty|сыворот/,
+      tech: /iphone|samsung|xiaomi|mac|laptop|smart|phone|camera|electronic/i,
+      fashion: /shirt|jeans|jacket|dress|shoes|fashion/i,
+      home: /home|kitchen|furniture|decor/i,
     };
     const matcher = map[selectedCategory.value];
     if (matcher) {
@@ -137,25 +117,17 @@ const filteredItems = computed(() => {
     result.sort((a, b) => a.priceMinor - b.priceMinor);
   } else if (sortBy.value === 'price_desc') {
     result.sort((a, b) => b.priceMinor - a.priceMinor);
-  } else if (sortBy.value === 'title') {
-    result.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
   }
 
   return result;
 });
 
-const hotDeals = computed(() => [...allItems.value].sort((a, b) => b.priceMinor - a.priceMinor).slice(0, 4));
-const budgetPicks = computed(() => [...allItems.value].sort((a, b) => a.priceMinor - b.priceMinor).slice(0, 4));
+const topItems = computed(() => [...allItems.value].sort((a, b) => b.priceMinor - a.priceMinor).slice(0, 3));
 
 function startHeroTimer() {
-  if (slideCount <= 1 || sliderPaused.value) {
-    return;
-  }
-
+  if (slideCount <= 1 || sliderPaused.value) return;
   stopHeroTimer();
-  heroTimer = setInterval(() => {
-    setSlide(currentSlide.value + 1);
-  }, 5000);
+  heroTimer = setInterval(() => setSlide(currentSlide.value + 1), 6000);
 }
 
 function stopHeroTimer() {
@@ -166,11 +138,6 @@ function stopHeroTimer() {
 }
 
 function setSlide(nextIndex: number) {
-  if (slideCount === 0) {
-    currentSlide.value = 0;
-    return;
-  }
-
   currentSlide.value = ((nextIndex % slideCount) + slideCount) % slideCount;
 }
 
@@ -184,21 +151,6 @@ function resumeSlider() {
   startHeroTimer();
 }
 
-function selectSlide(index: number) {
-  setSlide(index);
-  startHeroTimer();
-}
-
-function prevSlide() {
-  setSlide(currentSlide.value - 1);
-  startHeroTimer();
-}
-
-function nextSlide() {
-  setSlide(currentSlide.value + 1);
-  startHeroTimer();
-}
-
 onMounted(() => {
   if (!catalogStore.items.length && !catalogStore.loading) {
     void catalogStore.refresh();
@@ -206,186 +158,237 @@ onMounted(() => {
   startHeroTimer();
 });
 
-onBeforeUnmount(() => {
-  stopHeroTimer();
-});
+onBeforeUnmount(() => stopHeroTimer());
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+  <main class="mx-auto w-full max-w-6xl space-y-12 px-4 py-8 sm:px-6">
+    <!-- Hero Section -->
     <section
-      class="surface-panel hero-panel relative overflow-hidden"
+      class="surface-panel-elevated hero-panel relative overflow-hidden"
       @mouseenter="pauseSlider"
       @mouseleave="resumeSlider"
       @focusin="pauseSlider"
       @focusout="resumeSlider"
     >
-      <Card class="border-0 bg-transparent shadow-none">
-        <CardContent
-          :key="activeSlide.id"
-          class="hero-slide-enter hero-slide-frame grid gap-5 p-5 pb-12 sm:gap-6 sm:p-7 sm:pb-14 md:grid-cols-[1.2fr_0.8fr] md:p-8 md:pb-14"
-        >
-          <div class="flex min-h-0 flex-col justify-center gap-4">
-            <Badge variant="secondary" class="w-fit uppercase tracking-wide">Каталог + spin flow</Badge>
-            <CardTitle class="line-clamp-2 text-2xl leading-tight tracking-tight sm:text-3xl md:text-4xl">{{ activeSlide.title }}</CardTitle>
-            <CardDescription class="line-clamp-3 max-w-2xl text-sm sm:text-base">{{ activeSlide.subtitle }}</CardDescription>
-            <div class="flex flex-wrap gap-2">
-              <Button as-child>
-                <NuxtLink :to="activeSlide.ctaLink">
-                  {{ activeSlide.cta }}
-                  <ArrowRight class="size-4" />
-                </NuxtLink>
-              </Button>
-              <Button as-child variant="outline">
-                <NuxtLink to="/spin/compose">Открыть composer</NuxtLink>
-              </Button>
+      <div :key="activeSlide.id" class="grid gap-6 p-6 sm:p-8 md:grid-cols-[1.2fr_0.8fr] md:p-10 lg:p-12">
+        <div class="flex flex-col justify-center gap-5">
+          <Badge class="w-fit berry-badge">
+            <Cherry class="size-3.5" />
+            {{ activeSlide.highlight }}
+          </Badge>
+          
+          <h1 class="text-balance text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+            {{ activeSlide.title }}
+          </h1>
+          
+          <p class="text-pretty max-w-xl text-base text-muted-foreground sm:text-lg">
+            {{ activeSlide.subtitle }}
+          </p>
+          
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <Button as-child size="lg" class="gap-2 shadow-md">
+              <NuxtLink :to="activeSlide.ctaLink">
+                {{ activeSlide.cta }}
+                <ArrowRight class="size-4" />
+              </NuxtLink>
+            </Button>
+            <Button as-child variant="outline" size="lg">
+              <NuxtLink to="/spin/compose">Open Case Builder</NuxtLink>
+            </Button>
+          </div>
+        </div>
+
+        <!-- Stats Panel -->
+        <div class="flex flex-col justify-center gap-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="stat-card">
+              <span class="stat-value text-primary">1/N</span>
+              <span class="stat-label">Fair Probability</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">{{ allItems.length }}</span>
+              <span class="stat-label">Available Items</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">20</span>
+              <span class="stat-label">Max Case Size</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value text-success">100%</span>
+              <span class="stat-label">Verifiable</span>
             </div>
           </div>
+        </div>
+      </div>
 
-          <div class="flex h-full min-h-36 items-center justify-center rounded-2xl border border-border/70 bg-muted/35 text-5xl sm:min-h-44 sm:text-6xl">
-            {{ activeSlide.emoji }}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-5">
+      <!-- Slider Controls -->
+      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-6">
         <button
           v-for="(slide, index) in slides"
           :key="slide.id"
           type="button"
-          class="h-1.5 rounded-full transition-all hover:bg-primary/80"
-          :class="index === currentSlide ? 'w-6 bg-primary' : 'w-2 bg-border'"
-          :aria-label="`Слайд ${slide.id}`"
-          @click="selectSlide(index)"
+          class="h-2 rounded-full transition-all"
+          :class="index === currentSlide ? 'w-8 bg-primary' : 'w-2 bg-border hover:bg-muted-foreground'"
+          :aria-label="`Slide ${slide.id}`"
+          @click="setSlide(index)"
         />
       </div>
 
       <button
         type="button"
-        class="absolute left-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/80 transition-colors hover:bg-background"
-        aria-label="Предыдущий слайд"
-        @click="prevSlide"
+        class="absolute left-3 top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full border bg-background/90 p-2 transition-colors hover:bg-background sm:inline-flex"
+        aria-label="Previous slide"
+        @click="setSlide(currentSlide - 1)"
       >
         <ChevronLeft class="size-4" />
       </button>
       <button
         type="button"
-        class="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/80 transition-colors hover:bg-background"
-        aria-label="Следующий слайд"
-        @click="nextSlide"
+        class="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full border bg-background/90 p-2 transition-colors hover:bg-background sm:inline-flex"
+        aria-label="Next slide"
+        @click="setSlide(currentSlide + 1)"
       >
         <ChevronRight class="size-4" />
       </button>
     </section>
 
-    <section class="space-y-4">
+    <!-- Features Section -->
+    <section class="grid gap-4 sm:grid-cols-3">
+      <Card v-for="feature in features" :key="feature.title" class="surface-panel group">
+        <CardHeader class="pb-3">
+          <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+            <component :is="feature.icon" class="size-5" />
+          </div>
+          <CardTitle class="text-base">{{ feature.title }}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p class="text-sm text-muted-foreground">{{ feature.description }}</p>
+        </CardContent>
+      </Card>
+    </section>
+
+    <!-- Top Items Preview -->
+    <section v-if="topItems.length > 0" class="space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-2xl font-semibold">Категории</h2>
-        <Button as-child variant="ghost" size="sm">
-          <NuxtLink to="/spin/compose">Перейти к крутке</NuxtLink>
+        <div>
+          <h2 class="text-xl font-semibold">Premium Items</h2>
+          <p class="text-sm text-muted-foreground">High-value items for bigger cases</p>
+        </div>
+        <Button as-child variant="ghost" size="sm" class="gap-1">
+          <NuxtLink to="/spin/compose">
+            View All
+            <ArrowRight class="size-4" />
+          </NuxtLink>
         </Button>
       </div>
 
-      <div class="flex gap-2 overflow-x-auto pb-1">
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          type="button"
-          class="inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors"
-          :class="selectedCategory === category.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'"
-          @click="selectedCategory = category.id"
-        >
-          <span>{{ category.emoji }}</span>
-          <span>{{ category.name }}</span>
-        </button>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <Card v-for="item in topItems" :key="item.id" class="shop-card group">
+          <div class="mb-3 flex h-32 items-center justify-center rounded-lg bg-muted/50">
+            <TrendingUp class="size-8 text-muted-foreground/50" />
+          </div>
+          <CardTitle class="line-clamp-2 text-base group-hover:text-primary transition-colors">{{ item.title }}</CardTitle>
+          <p class="text-xs text-muted-foreground">ID: {{ item.id }}</p>
+          <div class="mt-auto flex items-center justify-between pt-3">
+            <span class="price-tag">{{ (item.priceMinor / 100).toLocaleString() }} RUB</span>
+            <Button as-child size="sm" variant="outline">
+              <NuxtLink to="/spin/compose">Add to Case</NuxtLink>
+            </Button>
+          </div>
+        </Card>
       </div>
     </section>
 
-    <section class="grid gap-4 lg:grid-cols-[1fr_auto_auto]">
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input v-model="searchQuery" class="pl-9" placeholder="Поиск по названию или артикулу" />
+    <!-- Catalog Section -->
+    <section class="space-y-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-2xl font-semibold">Item Catalog</h2>
+          <p class="text-sm text-muted-foreground">{{ filteredItems.length }} items available for your case</p>
+        </div>
       </div>
 
-      <div class="inline-flex rounded-lg border border-border">
-        <button
-          type="button"
-          class="inline-flex h-9 items-center px-3 text-sm"
-          :class="sortBy === 'popular' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
-          @click="sortBy = 'popular'"
-        >
-          По умолчанию
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-9 items-center px-3 text-sm"
-          :class="sortBy === 'price_asc' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
-          @click="sortBy = 'price_asc'"
-        >
-          Дешевле
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-9 items-center px-3 text-sm"
-          :class="sortBy === 'price_desc' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
-          @click="sortBy = 'price_desc'"
-        >
-          Дороже
-        </button>
+      <!-- Filters -->
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div class="relative flex-1 max-w-md">
+          <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input v-model="searchQuery" class="pl-9" placeholder="Search items..." />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-for="category in categories"
+            :key="category.id"
+            type="button"
+            class="inline-flex items-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+            :class="selectedCategory === category.id 
+              ? 'bg-primary text-primary-foreground' 
+              : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'"
+            @click="selectedCategory = category.id"
+          >
+            {{ category.name }}
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 sm:ml-auto">
+          <select
+            v-model="sortBy"
+            class="h-9 rounded-lg border bg-background px-3 text-sm"
+          >
+            <option value="popular">Default</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
+
+          <div class="flex rounded-lg border">
+            <button
+              type="button"
+              class="inline-flex h-9 w-9 items-center justify-center transition-colors"
+              :class="viewMode === 'grid' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
+              @click="viewMode = 'grid'"
+            >
+              <LayoutGrid class="size-4" />
+            </button>
+            <button
+              type="button"
+              class="inline-flex h-9 w-9 items-center justify-center transition-colors"
+              :class="viewMode === 'list' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
+              @click="viewMode = 'list'"
+            >
+              <List class="size-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div class="inline-flex rounded-lg border border-border">
-        <button
-          type="button"
-          class="inline-flex h-9 items-center gap-2 px-3 text-sm"
-          :class="viewMode === 'grid' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
-          @click="viewMode = 'grid'"
-        >
-          <SlidersHorizontal class="size-4" />
-          Сетка
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-9 items-center px-3 text-sm"
-          :class="viewMode === 'list' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground'"
-          @click="viewMode = 'list'"
-        >
-          Список
-        </button>
-      </div>
-    </section>
-
-    <section class="space-y-4">
-      <div class="flex items-end justify-between">
-        <h2 class="text-2xl font-semibold">Каталог</h2>
-        <p class="text-sm text-muted-foreground">Найдено позиций: {{ filteredItems.length }}</p>
-      </div>
-
-      <div v-if="viewMode === 'grid'" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Card v-for="item in filteredItems" :key="item.id" class="shop-card">
-          <div class="mb-4 h-24 rounded-xl border border-border/60 bg-muted/40" />
-          <CardTitle class="line-clamp-2 text-base">{{ item.title }}</CardTitle>
-          <p class="text-sm text-muted-foreground">Артикул: {{ item.id }}</p>
-          <div class="mt-3 flex items-center justify-between">
-            <p class="text-lg font-semibold">{{ item.priceMinor }} ₽</p>
-            <Button as-child variant="outline" size="sm">
-              <NuxtLink to="/spin/compose">Добавить в кейс</NuxtLink>
+      <!-- Grid View -->
+      <div v-if="viewMode === 'grid'" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card v-for="item in filteredItems" :key="item.id" class="shop-card group">
+          <div class="mb-3 flex h-24 items-center justify-center rounded-lg bg-muted/40" />
+          <CardTitle class="line-clamp-2 text-base group-hover:text-primary transition-colors">{{ item.title }}</CardTitle>
+          <p class="text-xs text-muted-foreground">ID: {{ item.id }}</p>
+          <div class="mt-auto flex items-center justify-between pt-3">
+            <span class="font-semibold">{{ (item.priceMinor / 100).toLocaleString() }} RUB</span>
+            <Button as-child size="sm" variant="outline">
+              <NuxtLink to="/spin/compose">Add</NuxtLink>
             </Button>
           </div>
         </Card>
       </div>
 
-      <div v-else class="space-y-3">
+      <!-- List View -->
+      <div v-else class="space-y-2">
         <Card v-for="item in filteredItems" :key="item.id" class="surface-panel">
           <CardContent class="flex items-center justify-between gap-4 p-4">
-            <div class="min-w-0 space-y-1">
-              <p class="truncate text-base font-semibold">{{ item.title }}</p>
-              <p class="text-sm text-muted-foreground">Артикул: {{ item.id }}</p>
+            <div class="min-w-0 space-y-0.5">
+              <p class="truncate font-medium">{{ item.title }}</p>
+              <p class="text-xs text-muted-foreground">ID: {{ item.id }}</p>
             </div>
-            <div class="flex items-center gap-3">
-              <p class="whitespace-nowrap text-lg font-semibold">{{ item.priceMinor }} ₽</p>
-              <Button as-child variant="outline" size="sm">
-                <NuxtLink to="/spin/compose">В кейс</NuxtLink>
+            <div class="flex items-center gap-4">
+              <span class="whitespace-nowrap font-semibold">{{ (item.priceMinor / 100).toLocaleString() }} RUB</span>
+              <Button as-child size="sm" variant="outline">
+                <NuxtLink to="/spin/compose">Add</NuxtLink>
               </Button>
             </div>
           </CardContent>
@@ -393,83 +396,28 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section class="grid gap-4 md:grid-cols-2">
-      <Card class="surface-panel">
-        <CardHeader>
-          <div class="flex items-center gap-2">
-            <Flame class="size-4 text-destructive" />
-            <CardTitle class="text-lg">Дороже среднего</CardTitle>
-          </div>
-          <CardDescription>Товары с максимальной стоимостью для «тяжелых» кейсов.</CardDescription>
-        </CardHeader>
-        <CardContent class="space-y-3">
-          <div v-for="item in hotDeals" :key="item.id" class="flex items-center justify-between rounded-lg border border-border/70 p-3">
-            <p class="line-clamp-1 text-sm font-medium">{{ item.title }}</p>
-            <p class="text-sm font-semibold">{{ item.priceMinor }} ₽</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card class="surface-panel">
-        <CardHeader>
-          <div class="flex items-center gap-2">
-            <Star class="size-4 text-amber-500" />
-            <CardTitle class="text-lg">Бюджетные позиции</CardTitle>
-          </div>
-          <CardDescription>Подходят для быстрых и безопасных тестовых спинов.</CardDescription>
-        </CardHeader>
-        <CardContent class="space-y-3">
-          <div v-for="item in budgetPicks" :key="item.id" class="flex items-center justify-between rounded-lg border border-border/70 p-3">
-            <p class="line-clamp-1 text-sm font-medium">{{ item.title }}</p>
-            <p class="text-sm font-semibold">{{ item.priceMinor }} ₽</p>
-          </div>
-        </CardContent>
-      </Card>
-    </section>
-
-    <section class="surface-panel rounded-2xl p-5 sm:p-6">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="space-y-1">
-          <p class="text-sm text-muted-foreground">Концепция из ТЗ</p>
-          <h3 class="text-xl font-semibold">Перед Spin всегда нужен quote</h3>
-          <p class="max-w-2xl text-sm text-muted-foreground">Сервер фиксирует состав кейса и snapshot-цены, после чего запускается равновероятный выбор 1/N с записью в историю.</p>
+    <!-- CTA Section -->
+    <section class="surface-panel-elevated p-6 sm:p-8">
+      <div class="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
+          <Cherry class="size-8" />
         </div>
-        <div class="flex flex-wrap gap-2">
-          <Button as-child>
-            <NuxtLink to="/spin/compose">Получить quote</NuxtLink>
+        <div class="flex-1 space-y-2">
+          <h3 class="text-xl font-semibold">Ready to Start Spinning?</h3>
+          <p class="text-muted-foreground">Build your first case with items from our catalog and experience fair, transparent prize draws.</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-3 sm:justify-end">
+          <Button as-child size="lg" class="shadow-md">
+            <NuxtLink to="/spin/compose">
+              Build a Case
+              <ArrowRight class="ml-2 size-4" />
+            </NuxtLink>
           </Button>
-          <Button as-child variant="outline">
-            <NuxtLink to="/profile/history">История операций</NuxtLink>
+          <Button as-child variant="outline" size="lg">
+            <NuxtLink to="/profile/history">View History</NuxtLink>
           </Button>
         </div>
       </div>
     </section>
   </main>
 </template>
-
-<style scoped>
-.hero-slide-frame {
-  min-height: 18.5rem;
-}
-
-@media (min-width: 640px) {
-  .hero-slide-frame {
-    min-height: 20rem;
-  }
-}
-
-.hero-slide-enter {
-  animation: hero-slide-in 260ms ease-out;
-}
-
-@keyframes hero-slide-in {
-  from {
-    opacity: 0.75;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-</style>

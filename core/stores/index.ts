@@ -122,6 +122,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
 
   const products = ref<ProductDto[]>([])
   const selectedIds = ref<string[]>([])
+  const excludedIds = ref<string[]>([])
   const promoCode = ref("")
   const giftCode = ref("")
   const quote = ref<SpinQuoteResponse | null>(null)
@@ -130,6 +131,10 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   const spinResult = ref<{ itemTitle: string; oddsN: number } | null>(null)
 
   const selectedCount = computed(() => selectedIds.value.length)
+  const activeIds = computed(() => 
+    selectedIds.value.filter(id => !excludedIds.value.includes(id))
+  )
+  const activeCount = computed(() => activeIds.value.length)
 
   async function loadProducts() {
     const response = await api.catalog.products()
@@ -143,6 +148,21 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     selectedIds.value.push(productId)
   }
 
+  function removeFromSpin(productId: string) {
+    selectedIds.value = selectedIds.value.filter(id => id !== productId)
+    excludedIds.value = excludedIds.value.filter(id => id !== productId)
+  }
+
+  function excludeItem(productId: string) {
+    if (!excludedIds.value.includes(productId)) {
+      excludedIds.value.push(productId)
+    }
+  }
+
+  function includeItem(productId: string) {
+    excludedIds.value = excludedIds.value.filter(id => id !== productId)
+  }
+
   async function fetchQuote() {
     errorText.value = null
     spinResult.value = null
@@ -150,7 +170,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
 
     try {
       quote.value = await api.spins.quote({
-        productIds: selectedIds.value,
+        productIds: activeIds.value,
         promoCode: promoCode.value || undefined,
         giftCode: giftCode.value || undefined,
       })
@@ -172,7 +192,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     try {
       const response = await api.spins.execute(
         {
-          productIds: selectedIds.value,
+          productIds: activeIds.value,
           promoCode: promoCode.value || undefined,
           giftCode: giftCode.value || undefined,
           quoteToken: quote.value.quoteToken,
@@ -193,6 +213,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   return {
     products,
     selectedIds,
+    excludedIds,
     promoCode,
     giftCode,
     quote,
@@ -200,8 +221,13 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     errorText,
     spinResult,
     selectedCount,
+    activeIds,
+    activeCount,
     loadProducts,
     addToSpin,
+    removeFromSpin,
+    excludeItem,
+    includeItem,
     fetchQuote,
     submitSpin,
   }
