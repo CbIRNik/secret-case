@@ -6,6 +6,13 @@
         "shadcn-vue@latest",
         "mcp"
       ]
+    },
+    "ab-platform-filesystem": {
+      "command": "bash",
+      "args": [
+        "-lc",
+        "npx -y @modelcontextprotocol/server-filesystem /Users/ivanlylin/projects/ab-test-platform"
+      ]
     }
   }
 }
