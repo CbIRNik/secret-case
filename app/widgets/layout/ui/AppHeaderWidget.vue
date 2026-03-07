@@ -198,6 +198,18 @@ onMounted(() => {
                     </a>
                   </Button>
 
+                  <Button as-child variant="outline" size="lg" class="w-full justify-center gap-3">
+                    <a data-testid="auth-login-yandex" href="/api/v1/auth/mock-login?provider=yandex">
+                      Continue with Yandex
+                    </a>
+                  </Button>
+
+                  <Button as-child variant="outline" size="lg" class="w-full justify-center gap-3">
+                    <a data-testid="auth-login-telegram" href="/api/v1/auth/mock-login?provider=telegram">
+                      Continue with Telegram
+                    </a>
+                  </Button>
+
                   <div class="relative my-2">
                     <div class="absolute inset-0 flex items-center">
                       <span class="w-full border-t" />

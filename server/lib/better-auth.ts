@@ -33,6 +33,9 @@ export async function getBetterAuth() {
   const googleClientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET ?? '';
   const githubClientId = process.env.OAUTH_GITHUB_CLIENT_ID ?? '';
   const githubClientSecret = process.env.OAUTH_GITHUB_CLIENT_SECRET ?? '';
+  const yandexClientId = process.env.OAUTH_YANDEX_CLIENT_ID ?? '';
+  const yandexClientSecret = process.env.OAUTH_YANDEX_CLIENT_SECRET ?? '';
+  const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN ?? '';
 
   const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
   if (hasOAuthCredentials(googleClientId, googleClientSecret)) {
@@ -47,16 +50,35 @@ export async function getBetterAuth() {
       clientSecret: githubClientSecret,
     };
   }
+  if (hasOAuthCredentials(yandexClientId, yandexClientSecret)) {
+    socialProviders.yandex = {
+      clientId: yandexClientId,
+      clientSecret: yandexClientSecret,
+    };
+  }
+  // Telegram uses a bot token / login widget rather than a traditional OAuth2 client
+  // Better Auth may accept a custom provider configuration; expose a minimal config when bot token is present.
+  if (telegramBotToken.length > 0) {
+    socialProviders.telegram = {
+      clientId: telegramBotToken,
+      clientSecret: '',
+    };
+  }
 
-  authInstance = betterAuth({
-    basePath: '/api/auth',
-    baseURL: process.env.BETTER_AUTH_URL,
-    secret: process.env.BETTER_AUTH_SECRET ?? 'replace-me-with-32-char-secret',
-    trustedOrigins: [process.env.BETTER_AUTH_URL].filter((value): value is string => Boolean(value)),
-    database: prismaAdapter(getPrismaClient(), {
-      provider: 'postgresql',
-    }),
-    socialProviders,
+  const authSecret = process.env.BETTER_AUTH_SECRET ?? 'replace-me-with-32-char-secret';
+    if (process.env.NODE_ENV === 'production' && authSecret === 'replace-me-with-32-char-secret') {
+      throw new Error('BETTER_AUTH_SECRET must be set in production');
+    }
+
+    authInstance = betterAuth({
+      basePath: '/api/auth',
+      baseURL: process.env.BETTER_AUTH_URL,
+      secret: authSecret,
+      trustedOrigins: [process.env.BETTER_AUTH_URL].filter((value): value is string => Boolean(value)),
+      database: prismaAdapter(getPrismaClient(), {
+        provider: 'postgresql',
+      }),
+      socialProviders,
     user: {
       modelName: 'User',
       fields: {

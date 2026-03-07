@@ -26,6 +26,24 @@ const props = defineProps<{
       </a>
     </Button>
 
+    <Button as-child variant="outline" class="w-full justify-center">
+      <a
+        data-testid="auth-login-yandex"
+        href="/api/v1/auth/mock-login?provider=yandex"
+      >
+        Войти через Yandex
+      </a>
+    </Button>
+
+    <Button as-child variant="outline" class="w-full justify-center">
+      <a
+        data-testid="auth-login-telegram"
+        href="/api/v1/auth/mock-login?provider=telegram"
+      >
+        Войти через Telegram
+      </a>
+    </Button>
+
     <Button as-child variant="secondary" class="w-full justify-center">
       <a
         data-testid="auth-login-seller"
