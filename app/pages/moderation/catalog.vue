@@ -4,14 +4,10 @@ import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 
 const core = useCore();
-const sessionStore = core.stores.session();
 const moderationStore = core.stores.moderationCatalog();
 
-const accessReady = ref(false);
-
-const canAccess = computed(() => {
-  const roles = sessionStore.user?.roles ?? [];
-  return roles.includes('MODERATOR') || roles.includes('ADMIN');
+definePageMeta({
+  middleware: ['moderator'],
 });
 
 async function onToggle(item: { id: string; status?: 'ACTIVE' | 'BLOCKED' }) {
@@ -22,20 +18,13 @@ async function onToggle(item: { id: string; status?: 'ACTIVE' | 'BLOCKED' }) {
   await moderationStore.blockProduct(item.id);
 }
 
-onMounted(async () => {
-  const authenticated = await sessionStore.refreshMe();
-  if (!authenticated || !canAccess.value) {
-    await navigateTo('/');
-    return;
-  }
-
+await callOnce('moderation-catalog-bootstrap', async () => {
   await moderationStore.refresh();
-  accessReady.value = true;
 });
 </script>
 
 <template>
-  <main v-if="accessReady" class="mx-auto max-w-3xl p-6 space-y-6">
+  <main class="mx-auto max-w-3xl p-6 space-y-6">
     <Card>
       <CardHeader>
         <CardTitle>Catalog moderation</CardTitle>
@@ -68,8 +57,5 @@ onMounted(async () => {
         <p v-if="moderationStore.errorText" class="text-sm text-destructive">{{ moderationStore.errorText }}</p>
       </CardContent>
     </Card>
-  </main>
-  <main v-else class="mx-auto max-w-3xl p-6">
-    <p>Loading...</p>
   </main>
 </template>

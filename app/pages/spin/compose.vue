@@ -4,18 +4,19 @@ import SpinControls from '~~/app/features/spin/ui/SpinControls.vue';
 import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue';
 
 const core = useCore();
-const sessionStore = core.stores.session();
 const spinStore = core.stores.spinComposer();
 const abStore = core.stores.abFlags();
 
-const { data: session } = await useFetch<{ authenticated: boolean }>('/api/v1/auth/session');
-if (!session.value?.authenticated) {
-  await navigateTo('/');
-}
+definePageMeta({
+  middleware: ['auth'],
+});
 
-await sessionStore.refreshMe();
-await abStore.load(['spin_button_variant']);
-await spinStore.loadProducts();
+await callOnce('spin-compose-bootstrap', async () => {
+  await Promise.all([
+    abStore.load(['spin_button_variant']),
+    spinStore.loadProducts(),
+  ]);
+});
 </script>
 
 <template>

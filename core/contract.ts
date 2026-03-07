@@ -24,5 +24,4 @@ export interface ICoreRegistry {
   readonly services: {
     authClient: typeof getAuthClient;
   };
-  log: () => void;
 }

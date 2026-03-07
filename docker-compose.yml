@@ -28,7 +28,7 @@ services:
         condition: service_healthy
     environment:
       MVP_PERSISTENCE_DRIVER: ${MVP_PERSISTENCE_DRIVER:-prisma}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
       NUXT_HOST: 0.0.0.0
       NUXT_PORT: 3000
     ports:
@@ -38,6 +38,7 @@ services:
     volumes:
       - ./:/app
       - secret_set_node_modules:/app/node_modules
+      - secret_set_nuxt:/app/.nuxt
 
   app-prod:
     build:
@@ -51,7 +52,7 @@ services:
         condition: service_healthy
     environment:
       MVP_PERSISTENCE_DRIVER: ${MVP_PERSISTENCE_DRIVER:-prisma}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://postgres:postgres@postgres:5432/secret_set?schema=public}
       NUXT_HOST: 0.0.0.0
       NUXT_PORT: 3000
     ports:
@@ -60,3 +61,4 @@ services:
 volumes:
   secret_set_pg_data:
   secret_set_node_modules:
+  secret_set_nuxt:

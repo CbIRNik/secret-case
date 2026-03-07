@@ -12,13 +12,14 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="grid gap-3">
-    <Card v-for="(product, index) in products" :key="product.id">
-      <CardHeader>
-        <CardTitle class="text-base">{{ product.title }}</CardTitle>
+  <section class="grid gap-3 sm:grid-cols-2">
+    <Card v-for="(product, index) in products" :key="product.id" class="border-border/70 bg-background/55">
+      <CardHeader class="pb-2">
+        <CardTitle class="line-clamp-2 text-base">{{ product.title }}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <p class="text-sm text-muted-foreground">{{ product.priceMinor / 100 }} RUB</p>
+      <CardContent class="space-y-1 text-sm">
+        <p class="text-muted-foreground">ID: {{ product.id }}</p>
+        <p class="font-medium">{{ product.priceMinor / 100 }} RUB</p>
       </CardContent>
       <CardFooter>
         <Button

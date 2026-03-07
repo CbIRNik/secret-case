@@ -14,33 +14,65 @@ import {
   pushSpin,
   pushWalletEntry,
   saveIdempotency,
-} from '../m1-store';
-import type { GiftRecord, PersistenceRepository, PromoRecord } from './contract';
+} from "../m1-store"
+import type { GiftRecord, PersistenceRepository, PromoRecord } from "./contract"
 
-const promoRecords = new Map<string, PromoRecord>([
-  ['WELCOME10', { code: 'WELCOME10', type: 'PERCENT', value: 10, active: true, usesCount: 0 }],
-  ['BERRY30', { code: 'BERRY30', type: 'FIXED_BERRIES', value: 30, active: true, usesCount: 0 }],
-]);
+type MemoryDiscountState = {
+  promoRecords: Map<string, PromoRecord>
+  giftRecords: Map<string, GiftRecord>
+  giftRedemptions: Map<string, Set<string>>
+}
 
-const giftRecords = new Map<string, GiftRecord>([
-  [
-    'GIFT50',
-    {
-      code: 'GIFT50',
-      issuerId: 'seed',
-      discountBerries: 50,
-      maxUses: 1,
-      usesCount: 0,
-      active: true,
-      expiresAt: null,
-      createdAt: new Date().toISOString(),
-    },
-  ],
-]);
+declare global {
+  // Keep discount code state stable across hot reloads.
+  // eslint-disable-next-line no-var
+  var __sbMemoryDiscountState: MemoryDiscountState | undefined
+}
 
-const giftRedemptions = new Map<string, Set<string>>();
+const state: MemoryDiscountState = globalThis.__sbMemoryDiscountState ?? {
+  promoRecords: new Map<string, PromoRecord>([
+    [
+      "WELCOME10",
+      {
+        code: "WELCOME10",
+        type: "PERCENT",
+        value: 10,
+        active: true,
+        usesCount: 0,
+      },
+    ],
+    [
+      "BERRY30",
+      {
+        code: "BERRY30",
+        type: "FIXED_BERRIES",
+        value: 30,
+        active: true,
+        usesCount: 0,
+      },
+    ],
+  ]),
+  giftRecords: new Map<string, GiftRecord>([
+    [
+      "GIFT50",
+      {
+        code: "GIFT50",
+        issuerId: "seed",
+        discountBerries: 50,
+        maxUses: 1,
+        usesCount: 0,
+        active: true,
+        expiresAt: null,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  ]),
+  giftRedemptions: new Map<string, Set<string>>(),
+}
 
-const normalizeCode = (code: string) => code.trim().toUpperCase();
+globalThis.__sbMemoryDiscountState = state
+
+const normalizeCode = (code: string) => code.trim().toUpperCase()
 
 export const memoryRepository: PersistenceRepository = {
   createUser: async (input) => createUser(input),
@@ -54,22 +86,25 @@ export const memoryRepository: PersistenceRepository = {
   createTopup: async (input) => createTopup(input),
   findTopup: async (topupId) => findTopup(topupId),
   commitTopup: async (topupId) => commitTopup(topupId),
-  getIdempotency: async (route, userId, key) => getIdempotency(route, userId, key),
+  getIdempotency: async (route, userId, key) =>
+    getIdempotency(route, userId, key),
   saveIdempotency: async (record) => {
-    saveIdempotency(record);
+    saveIdempotency(record)
   },
   pushSpin: async (input) => pushSpin(input),
   listSpins: async (userId) => listSpins(userId),
 
-  findPromoByCode: async (code) => promoRecords.get(normalizeCode(code)) ?? null,
+  findPromoByCode: async (code) =>
+    state.promoRecords.get(normalizeCode(code)) ?? null,
   incrementPromoUses: async (code) => {
-    const promo = promoRecords.get(normalizeCode(code));
+    const promo = state.promoRecords.get(normalizeCode(code))
     if (promo) {
-      promo.usesCount += 1;
+      promo.usesCount += 1
     }
   },
 
-  findGiftByCode: async (code) => giftRecords.get(normalizeCode(code)) ?? null,
+  findGiftByCode: async (code) =>
+    state.giftRecords.get(normalizeCode(code)) ?? null,
   createGiftCode: async (input) => {
     const gift: GiftRecord = {
       code: normalizeCode(input.code),
@@ -80,23 +115,24 @@ export const memoryRepository: PersistenceRepository = {
       active: true,
       expiresAt: input.expiresAt,
       createdAt: new Date().toISOString(),
-    };
-    giftRecords.set(gift.code, gift);
-    return gift;
+    }
+    state.giftRecords.set(gift.code, gift)
+    return gift
   },
   hasGiftRedemption: async (code, userId) => {
-    const users = giftRedemptions.get(normalizeCode(code)) ?? new Set<string>();
-    return users.has(userId);
+    const users =
+      state.giftRedemptions.get(normalizeCode(code)) ?? new Set<string>()
+    return users.has(userId)
   },
   markGiftRedeemed: async (code, userId) => {
-    const normalized = normalizeCode(code);
-    const users = giftRedemptions.get(normalized) ?? new Set<string>();
-    users.add(userId);
-    giftRedemptions.set(normalized, users);
+    const normalized = normalizeCode(code)
+    const users = state.giftRedemptions.get(normalized) ?? new Set<string>()
+    users.add(userId)
+    state.giftRedemptions.set(normalized, users)
 
-    const gift = giftRecords.get(normalized);
+    const gift = state.giftRecords.get(normalized)
     if (gift) {
-      gift.usesCount += 1;
+      gift.usesCount += 1
     }
   },
-};
+}

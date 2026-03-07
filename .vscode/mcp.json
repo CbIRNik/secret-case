@@ -1,7 +1,7 @@
 {
   "servers": {
     "shadcnVue": {
-      "command": "npx",
+      "command": "bunx",
       "args": [
         "shadcn-vue@latest",
         "mcp"

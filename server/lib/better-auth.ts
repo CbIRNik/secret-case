@@ -1,7 +1,3 @@
-import { betterAuth } from 'better-auth';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { getPrismaClient } from './persistence/prisma-client';
-
 function hasOAuthCredentials(clientId: string, clientSecret: string) {
   return clientId.length > 0 && clientSecret.length > 0;
 }
@@ -10,9 +6,15 @@ export function isBetterAuthEnabled() {
   return process.env.AUTH_PROVIDER === 'better-auth';
 }
 
-let authInstance: ReturnType<typeof betterAuth> | null = null;
+type BetterAuthInstance = {
+  api: {
+    getSession(input: { headers: Headers }): Promise<{ user?: { id?: string } } | null>;
+  };
+};
 
-export function getBetterAuth() {
+let authInstance: BetterAuthInstance | null = null;
+
+export async function getBetterAuth() {
   if (!isBetterAuthEnabled()) {
     return null;
   }
@@ -20,6 +22,12 @@ export function getBetterAuth() {
   if (authInstance) {
     return authInstance;
   }
+
+  const [{ betterAuth }, { prismaAdapter }, { getPrismaClient }] = await Promise.all([
+    import('better-auth'),
+    import('better-auth/adapters/prisma'),
+    import('./persistence/prisma-client'),
+  ]);
 
   const googleClientId = process.env.OAUTH_GOOGLE_CLIENT_ID ?? '';
   const googleClientSecret = process.env.OAUTH_GOOGLE_CLIENT_SECRET ?? '';
@@ -70,5 +78,5 @@ export function getBetterAuth() {
     },
   });
 
-  return authInstance;
+  return authInstance as BetterAuthInstance;
 }

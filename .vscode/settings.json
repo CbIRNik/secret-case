@@ -1,0 +1,15 @@
+{
+  "chat.mcp.serverSampling": {
+    "secret-set/.vscode/mcp.json: shadcnVue": {
+      "allowedModels": [
+        "copilot/auto",
+        "claude-code/claude-sonnet-4.6",
+        "claude-code/claude-opus-4.6",
+        "copilot/claude-opus-4.6",
+        "claude-code/claude-opus-4.6-fast",
+        "copilot/gemini-3.1-pro-preview",
+        "copilot/gpt-5.3-codex"
+      ]
+    }
+  }
+}

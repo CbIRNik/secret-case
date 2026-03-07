@@ -3,13 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import IssueGiftForm from '~~/app/features/gifts/ui/IssueGiftForm.vue';
 
 const core = useCore();
-const sessionStore = core.stores.session();
 const giftStore = core.stores.giftCodes();
-const accessReady = ref(false);
 
-const canIssue = computed(() => {
-  const roles = sessionStore.user?.roles ?? [];
-  return roles.includes('SELLER') || roles.includes('ADMIN');
+definePageMeta({
+  middleware: ['seller'],
 });
 
 const maxUses = ref(1);
@@ -24,24 +21,10 @@ async function onCreateGift() {
   });
 }
 
-onMounted(async () => {
-  const isAuthenticated = await sessionStore.refreshMe();
-  if (!isAuthenticated) {
-    await navigateTo('/');
-    return;
-  }
-
-  if (!canIssue.value) {
-    await navigateTo('/');
-    return;
-  }
-
-  accessReady.value = true;
-});
 </script>
 
 <template>
-  <main v-if="accessReady" class="mx-auto max-w-2xl p-6 space-y-6">
+  <main class="mx-auto max-w-2xl p-6 space-y-6">
     <Card>
       <CardHeader>
         <CardTitle>Issue Gift Codes</CardTitle>
@@ -62,8 +45,5 @@ onMounted(async () => {
         />
       </CardContent>
     </Card>
-  </main>
-  <main v-else class="mx-auto max-w-2xl p-6">
-    <p>Loading...</p>
   </main>
 </template>

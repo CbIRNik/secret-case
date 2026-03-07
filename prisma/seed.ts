@@ -1,20 +1,41 @@
-import { GiftCodeStatus, PrismaClient, PromoStatus, PromoType, Role, UserStatus } from '@prisma/client';
+import { PrismaPg } from "@prisma/adapter-pg"
+import {
+  GiftCodeStatus,
+  PrismaClient,
+  PromoStatus,
+  PromoType,
+  Role,
+  UserStatus,
+} from "@prisma/client"
+import { Pool } from "pg"
 
-const prisma = new PrismaClient();
+function createPrismaClient() {
+  const connectionString = process.env.DATABASE_URL
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is required for prisma seed")
+  }
+
+  const pool = new Pool({ connectionString })
+  const adapter = new PrismaPg(pool)
+
+  return new PrismaClient({ adapter })
+}
+
+const prisma = createPrismaClient()
 
 async function ensureSeedUser() {
   const user = await prisma.user.upsert({
-    where: { email: 'seed@spinberry.local' },
+    where: { email: "seed@spinberry.local" },
     update: {
-      name: 'SpinBerry Seed',
+      name: "SpinBerry Seed",
       status: UserStatus.ACTIVE,
     },
     create: {
-      email: 'seed@spinberry.local',
-      name: 'SpinBerry Seed',
+      email: "seed@spinberry.local",
+      name: "SpinBerry Seed",
       status: UserStatus.ACTIVE,
     },
-  });
+  })
 
   await prisma.userRole.upsert({
     where: {
@@ -28,7 +49,7 @@ async function ensureSeedUser() {
       userId: user.id,
       role: Role.ADMIN,
     },
-  });
+  })
 
   await prisma.wallet.upsert({
     where: { userId: user.id },
@@ -38,48 +59,57 @@ async function ensureSeedUser() {
       balanceBerries: 0,
       holdBerries: 0,
     },
-  });
+  })
 
-  return user;
+  return user
 }
 
 async function ensurePromoCodes(issuerId: string) {
-  const existingWelcome = await prisma.promoCode.findUnique({ where: { code: 'WELCOME10' }, select: { id: true } });
+  const existingWelcome = await prisma.promoCode.findUnique({
+    where: { code: "WELCOME10" },
+    select: { id: true },
+  })
   if (!existingWelcome) {
     await prisma.promoCode.create({
       data: {
-        code: 'WELCOME10',
+        code: "WELCOME10",
         issuerId,
         type: PromoType.PERCENT,
         value: 10,
         status: PromoStatus.ACTIVE,
       },
-    });
+    })
   }
 
-  const existingBerry = await prisma.promoCode.findUnique({ where: { code: 'BERRY30' }, select: { id: true } });
+  const existingBerry = await prisma.promoCode.findUnique({
+    where: { code: "BERRY30" },
+    select: { id: true },
+  })
   if (!existingBerry) {
     await prisma.promoCode.create({
       data: {
-        code: 'BERRY30',
+        code: "BERRY30",
         issuerId,
         type: PromoType.FIXED_BERRIES,
         value: 30,
         status: PromoStatus.ACTIVE,
       },
-    });
+    })
   }
 }
 
 async function ensureGiftCode(issuerId: string) {
-  const existing = await prisma.giftCode.findUnique({ where: { code: 'GIFT50' }, select: { id: true } });
+  const existing = await prisma.giftCode.findUnique({
+    where: { code: "GIFT50" },
+    select: { id: true },
+  })
   if (existing) {
-    return;
+    return
   }
 
   await prisma.giftCode.create({
     data: {
-      code: 'GIFT50',
+      code: "GIFT50",
       issuerId,
       maxUses: 1,
       status: GiftCodeStatus.ACTIVE,
@@ -87,21 +117,21 @@ async function ensureGiftCode(issuerId: string) {
         discountBerries: 50,
       },
     },
-  });
+  })
 }
 
 async function main() {
-  const seedUser = await ensureSeedUser();
-  await ensurePromoCodes(seedUser.id);
-  await ensureGiftCode(seedUser.id);
+  const seedUser = await ensureSeedUser()
+  await ensurePromoCodes(seedUser.id)
+  await ensureGiftCode(seedUser.id)
 }
 
 main()
   .then(async () => {
-    await prisma.$disconnect();
+    await prisma.$disconnect()
   })
   .catch(async (error) => {
-    console.error(error);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+    console.error(error)
+    await prisma.$disconnect()
+    process.exit(1)
+  })

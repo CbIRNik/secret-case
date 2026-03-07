@@ -4,16 +4,13 @@ import SellerProductCreateForm from '~~/app/features/catalog/ui/SellerProductCre
 import SellerProductsList from '~~/app/features/catalog/ui/SellerProductsList.vue';
 
 const core = useCore();
-const sessionStore = core.stores.session();
 const sellerCatalogStore = core.stores.sellerCatalog();
 
-const accessReady = ref(false);
 const title = ref('');
 const priceMinor = ref(100);
 
-const canAccess = computed(() => {
-  const roles = sessionStore.user?.roles ?? [];
-  return roles.includes('SELLER') || roles.includes('ADMIN');
+definePageMeta({
+  middleware: ['seller'],
 });
 
 async function createProduct() {
@@ -34,20 +31,13 @@ async function updateProduct(payload: { id: string; title: string; priceMinor: n
   });
 }
 
-onMounted(async () => {
-  const authenticated = await sessionStore.refreshMe();
-  if (!authenticated || !canAccess.value) {
-    await navigateTo('/');
-    return;
-  }
-
+await callOnce('seller-catalog-bootstrap', async () => {
   await sellerCatalogStore.refreshMine();
-  accessReady.value = true;
 });
 </script>
 
 <template>
-  <main v-if="accessReady" class="mx-auto max-w-2xl p-6 space-y-6">
+  <main class="mx-auto max-w-2xl p-6 space-y-6">
     <Card>
       <CardHeader>
         <CardTitle>Seller catalog</CardTitle>
@@ -69,8 +59,5 @@ onMounted(async () => {
         />
       </CardContent>
     </Card>
-  </main>
-  <main v-else class="mx-auto max-w-2xl p-6">
-    <p>Loading...</p>
   </main>
 </template>

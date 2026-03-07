@@ -25,5 +25,4 @@ export const CoreRegistry: ICoreRegistry = {
   services: {
     authClient: getAuthClient,
   },
-  log: () => console.log('log'),
 };
