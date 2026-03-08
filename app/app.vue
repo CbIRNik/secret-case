@@ -1,11 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
 
 const route = useRoute()
-const { t, locale } = useI18n()
+const { t, locale, setLocale, availableLocales } = useI18n()
 const { activeMode } = useTheme()
+const localeCookie = useCookie<string>('spinberry-locale', {
+  sameSite: 'lax',
+  path: '/',
+})
+
+const persistedLocale = localeCookie.value
+if (
+  persistedLocale &&
+  persistedLocale !== locale.value &&
+  availableLocales.some((code) => code === persistedLocale)
+) {
+  await setLocale(persistedLocale as typeof locale.value)
+}
+
+watch(
+  locale,
+  (nextLocale) => {
+    localeCookie.value = nextLocale
+  },
+  { immediate: true },
+)
 
 const routeTitleKey = computed(() => {
   const path = route.path

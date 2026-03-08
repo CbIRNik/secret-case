@@ -183,7 +183,8 @@
   }
 
   html {
-    scrollbar-gutter: stable;
+    scrollbar-gutter: stable both-edges;
+    overflow-y: scroll;
   }
 
   body {

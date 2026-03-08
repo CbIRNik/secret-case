@@ -217,13 +217,15 @@ onBeforeUnmount(() => {
     </CardHeader>
 
     <CardContent class="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
-      <div class="grid gap-4 lg:min-h-0 lg:grid-cols-2 lg:items-stretch">
+      <div
+        class="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch"
+      >
         <div
           data-testid="spin-case-section"
-          class="spin-case-section min-w-0 space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="spin-case-section min-w-0 space-y-2.5 overflow-hidden rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
-            <p class="text-sm font-semibold">
+            <p class="truncate text-sm font-semibold">
               {{ t("spin.caseSectionTitle") }}
             </p>
             <Badge variant="secondary" class="tabular-nums">
@@ -241,7 +243,7 @@ onBeforeUnmount(() => {
                 class="stat-value text-xl text-primary"
                 >{{ selectedCount }}</span
               >
-              <span class="stat-label text-xs">{{ t("spin.selected") }}</span>
+              <span class="stat-label truncate text-xs">{{ t("spin.selected") }}</span>
             </div>
             <div
               data-testid="spin-active-stat"
@@ -250,7 +252,7 @@ onBeforeUnmount(() => {
               <span class="stat-value text-xl text-success">{{
                 activeCount
               }}</span>
-              <span class="stat-label text-xs">{{
+              <span class="stat-label truncate text-xs">{{
                 t("spin.activeItems")
               }}</span>
             </div>
@@ -329,7 +331,7 @@ onBeforeUnmount(() => {
                     </p>
                     <p
                       data-testid="spin-result-item"
-                      class="mt-1 text-lg font-bold"
+                      class="mt-1 max-w-full truncate text-lg font-bold"
                     >
                       {{ spinResult.itemTitle }}
                     </p>
@@ -368,10 +370,10 @@ onBeforeUnmount(() => {
 
         <div
           data-testid="spin-controls-section"
-          class="min-w-0 space-y-3 rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="min-w-0 space-y-3 overflow-hidden rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
-            <p class="text-sm font-semibold">
+            <p class="truncate text-sm font-semibold">
               {{ t("spin.controlsSectionTitle") }}
             </p>
           </div>
@@ -437,7 +439,7 @@ onBeforeUnmount(() => {
                 class="space-y-2.5 rounded-xl border border-border/60 bg-muted/30 p-3"
               >
                 <div class="flex items-center justify-between text-sm">
-                  <span class="text-muted-foreground">{{
+                  <span class="min-w-0 truncate pr-2 text-muted-foreground">{{
                     t("spin.probability")
                   }}</span>
                   <span data-testid="spin-quote-odds" class="font-semibold">{{
@@ -451,7 +453,7 @@ onBeforeUnmount(() => {
                   v-if="quote?.basePriceBerries"
                   class="flex items-center justify-between text-sm"
                 >
-                  <span class="text-muted-foreground">{{
+                  <span class="min-w-0 truncate pr-2 text-muted-foreground">{{
                     t("spin.avgPrice")
                   }}</span>
                   <span class="tabular-nums">{{
@@ -460,7 +462,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="flex items-center justify-between text-sm">
-                  <span class="text-muted-foreground">{{
+                  <span class="min-w-0 truncate pr-2 text-muted-foreground">{{
                     t("spin.commission")
                   }}</span>
                   <span data-testid="spin-quote-commission" class="tabular-nums"
@@ -506,7 +508,7 @@ onBeforeUnmount(() => {
                 <Separator />
 
                 <div class="flex items-center justify-between">
-                  <span class="font-medium">{{ t("spin.total") }}</span>
+                  <span class="min-w-0 truncate pr-2 font-medium">{{ t("spin.total") }}</span>
                   <span
                     data-testid="spin-quote-final-price"
                     class="flex items-center gap-1.5 text-lg font-bold"
