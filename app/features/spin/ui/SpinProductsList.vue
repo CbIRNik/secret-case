@@ -94,7 +94,7 @@ function toggleExclusion(selectionId: string) {
       <div
         v-show="selectedProducts.length > 0"
         data-testid="selected-products-grid"
-        class="selected-products-grid min-h-0 flex-1 overflow-auto pr-1"
+        class="selected-products-grid min-h-0 flex-1 overflow-x-hidden overflow-y-scroll pr-1"
       >
         <div class="grid grid-cols-1 gap-3">
           <div
@@ -149,3 +149,9 @@ function toggleExclusion(selectionId: string) {
     </template>
   </div>
 </template>
+
+<style scoped>
+.selected-products-grid {
+  scrollbar-gutter: stable;
+}
+</style>
