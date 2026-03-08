@@ -14,7 +14,10 @@ const isOnline = useOnline();
 const { t } = useI18n();
 const { pushToast } = useAppToast();
 const leftPanelRef = ref<HTMLElement | null>(null);
+const rightPanelRef = ref<HTMLElement | null>(null);
 const rightPanelHeight = ref<string | null>(null);
+const lockedLeftPanelWidth = ref<string | null>(null);
+const lockedRightPanelWidth = ref<string | null>(null);
 let leftPanelResizeObserver: ResizeObserver | null = null;
 let syncHeightFrame: number | null = null;
 let mobileSpinScrollTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -72,6 +75,31 @@ function schedulePanelHeightsSync() {
   });
 }
 
+function clearDesktopPanelWidthLocks() {
+  lockedLeftPanelWidth.value = null;
+  lockedRightPanelWidth.value = null;
+}
+
+function lockDesktopPanelWidths() {
+  if (!import.meta.client || window.innerWidth < 1024) {
+    clearDesktopPanelWidthLocks();
+    return;
+  }
+  const leftPanel = leftPanelRef.value;
+  const rightPanel = rightPanelRef.value;
+  if (!leftPanel || !rightPanel) {
+    return;
+  }
+  const leftWidth = Math.ceil(leftPanel.getBoundingClientRect().width);
+  const rightWidth = Math.ceil(rightPanel.getBoundingClientRect().width);
+  if (leftWidth > 0) {
+    lockedLeftPanelWidth.value = `${leftWidth}px`;
+  }
+  if (rightWidth > 0) {
+    lockedRightPanelWidth.value = `${rightWidth}px`;
+  }
+}
+
 function stabilizeMobileSpinScroll(anchorY: number) {
   if (!import.meta.client || window.innerWidth >= 1024) {
     return;
@@ -119,6 +147,7 @@ async function handleSpin(anchorY?: number) {
       : import.meta.client
         ? window.scrollY
         : 0;
+  lockDesktopPanelWidths();
   lastAction.value = "spin";
   const spinToastPromise: Promise<{ itemTitle: string; oddsN: number }> =
     (async () => {
@@ -137,6 +166,7 @@ async function handleSpin(anchorY?: number) {
   });
   stabilizeMobileSpinScroll(mobileScrollAnchor);
   await spinToastPromise.catch(() => undefined);
+  clearDesktopPanelWidthLocks();
 }
 
 watch(
@@ -210,6 +240,7 @@ onMounted(() => {
     }
   }
   window.addEventListener("resize", schedulePanelHeightsSync);
+  window.addEventListener("resize", clearDesktopPanelWidthLocks);
 });
 
 onBeforeUnmount(() => {
@@ -225,6 +256,7 @@ onBeforeUnmount(() => {
   leftPanelResizeObserver = null;
   if (import.meta.client) {
     window.removeEventListener("resize", schedulePanelHeightsSync);
+    window.removeEventListener("resize", clearDesktopPanelWidthLocks);
   }
 });
 
@@ -289,7 +321,13 @@ watch(
       <div
         class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch"
       >
-        <div ref="leftPanelRef" class="min-w-0 lg:h-full lg:min-h-0 lg:self-stretch">
+        <div
+          ref="leftPanelRef"
+          class="min-w-0 lg:h-full lg:min-h-0 lg:self-stretch"
+          :style="
+            lockedLeftPanelWidth ? { width: lockedLeftPanelWidth } : undefined
+          "
+        >
           <SpinControls
             class="min-h-0"
             :selected-count="spinStore.selectedCount"
@@ -318,8 +356,12 @@ watch(
         </div>
 
         <div
+          ref="rightPanelRef"
           class="min-w-0 lg:min-h-0 lg:self-stretch"
-          :style="rightPanelHeight ? { height: rightPanelHeight } : undefined"
+          :style="{
+            ...(rightPanelHeight ? { height: rightPanelHeight } : {}),
+            ...(lockedRightPanelWidth ? { width: lockedRightPanelWidth } : {}),
+          }"
         >
           <SpinProductsList
             class="h-full min-h-0"
