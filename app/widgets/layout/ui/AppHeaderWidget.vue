@@ -124,9 +124,6 @@ const currentThemeOption = computed(() => themeOptions.find((option) => option.v
 
 function updateLocale(nextLocale: unknown) {
   if (typeof nextLocale !== 'string' || nextLocale === locale.value || !availableLocales.some((code) => code === nextLocale)) return
-  if (import.meta.client) {
-    window.localStorage.setItem('spinberry-locale', nextLocale)
-  }
   void setLocale(nextLocale as typeof locale.value)
 }
 

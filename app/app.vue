@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
 
@@ -24,23 +24,9 @@ watch(
   locale,
   (nextLocale) => {
     localeCookie.value = nextLocale
-    if (import.meta.client) {
-      window.localStorage.setItem('spinberry-locale', nextLocale)
-    }
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  const storedLocale = window.localStorage.getItem('spinberry-locale')
-  if (
-    storedLocale &&
-    storedLocale !== locale.value &&
-    availableLocales.some((code) => code === storedLocale)
-  ) {
-    void setLocale(storedLocale as typeof locale.value)
-  }
-})
 
 const routeTitleKey = computed(() => {
   const path = route.path
