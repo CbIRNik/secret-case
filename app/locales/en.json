@@ -3,7 +3,10 @@
     "appName": "SpinBerry",
     "retry": "Retry",
     "loading": "Loading...",
-    "close": "Close"
+    "close": "Close",
+    "beta": "beta",
+    "currencyRub": "RUB",
+    "currencyBerries": "berries"
   },
   "a11y": {
     "skipToContent": "Skip to main content",
@@ -21,26 +24,91 @@
     "profile": "Profile",
     "logout": "Log out",
     "spinHistory": "Spin History",
+    "notifications": "Notifications",
     "adminSettings": "Admin Settings"
+  },
+  "header": {
+    "switchLanguage": "Switch language ({locale})",
+    "language": {
+      "label": "Language",
+      "current": "Language: {locale}"
+    },
+    "theme": {
+      "label": "Theme",
+      "current": "Theme: {theme}",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "userFallback": "User",
+    "notifications": {
+      "ariaLabel": "Notifications",
+      "title": "Notifications",
+      "unreadCount": "{count} unread",
+      "actionsOnPage": "Actions are available on the notifications page",
+      "markAllRead": "Mark all",
+      "viewAll": "View all",
+      "empty": "No notifications yet"
+    },
+    "auth": {
+      "welcomeTitle": "Welcome to SpinBerry",
+      "welcomeDescription": "Sign in to build cases, spin for prizes, and manage your berry wallet.",
+      "continueWith": "Continue with {provider}"
+    }
+  },
+  "notifications": {
+    "types": {
+      "WELCOME": "Welcome",
+      "SPIN_RESULT": "Spin result",
+      "GIFT_REDEEMED": "Gift code",
+      "MODERATION_DECISION": "Moderation decision",
+      "GROUP_DRAW_FINALIZED": "Group draw",
+      "WALLET_TOPUP_CONFIRMED": "Wallet topup"
+    },
+    "body": {
+      "WELCOME": "Welcome! Build a case and launch your first spin.",
+      "SPIN_RESULT": "You won \"{winningTitle}\" for {finalPriceBerries} berries.",
+      "GIFT_REDEEMED": "Code {code} is active. Discount: {discountBerries} berries.",
+      "MODERATION_DECISION_APPROVED": "Your change request {changeRequestId} was approved.",
+      "MODERATION_DECISION_REJECTED": "Your change request {changeRequestId} was rejected.{reason}",
+      "GROUP_DRAW_FINALIZED": "Group draw \"{title}\" has been finalized.",
+      "WALLET_TOPUP_CONFIRMED": "Topup {topupId} was confirmed: +{berriesCredited} berries."
+    }
   },
   "footer": {
     "quickLinks": "Quick Links",
     "features": "Features",
     "builtWith": "Built With",
     "rights": "All rights reserved.",
-    "demo": "Demo project for educational purposes."
+    "demo": "Demo project for educational purposes.",
+    "description": "Fair prize draws with transparent 1/N probability. Every spin is recorded and verifiable.",
+    "redeemCode": "Redeem Code",
+    "featureItems": {
+      "fairOdds": "Provably fair odds",
+      "instantResults": "Instant results",
+      "giftCodes": "Gift code support",
+      "wallet": "Berry wallet system"
+    }
   },
   "toast": {
     "requestFailed": "Request failed",
     "offline": "Offline mode",
     "offlineDesc": "Connection lost. You can continue browsing cached pages.",
-    "online": "Connection restored"
+    "online": "Connection restored",
+    "spinItemAdded": "Item added to spin"
+  },
+  "errors": {
+    "network": "Network issue detected. Check your connection and try again.",
+    "rateLimited": "Too many requests. Please wait a bit and try again.",
+    "unauthorized": "Your session has expired. Sign in again and retry.",
+    "generic": "Could not complete the action. Please try again."
   },
   "seo": {
     "defaultTitle": "Fair case spins",
     "defaultDescription": "Build a case, calculate price and spin with transparent 1/N probability.",
     "route": {
-      "home": "Catalog",
+      "home": "Home",
+      "catalog": "Catalog",
       "spin": "Case builder",
       "profile": "Profile",
       "history": "Spin history",
@@ -51,21 +119,117 @@
       "admin": "Admin settings"
     }
   },
+  "catalog": {
+    "title": "Catalog",
+    "subtitle": "{count} items available for your case",
+    "searchPlaceholder": "Search items...",
+    "add": "Add",
+    "sort": {
+      "default": "Default",
+      "priceAsc": "Price: Low to High",
+      "priceDesc": "Price: High to Low"
+    },
+    "category": {
+      "all": "All Items",
+      "tech": "Tech",
+      "fashion": "Fashion",
+      "home": "Home"
+    },
+    "itemId": "ID: {id}",
+    "view": {
+      "grid": "Grid view",
+      "list": "List view"
+    }
+  },
+  "home": {
+    "catalogPreview": {
+      "title": "Catalog Preview",
+      "subtitle": "A few items from the full catalog",
+      "itemsCount": "Showing {count} items",
+      "openCatalog": "Open full catalog",
+      "empty": "Catalog is loading. Please try again in a moment."
+    },
+    "auth": {
+      "welcomeTitle": "Welcome to SpinBerry",
+      "welcomeDescription": "Sign in to build cases, spin for prizes, and continue where you left off."
+    },
+    "hero": {
+      "secondaryCta": "Open Case Builder",
+      "slideLabel": "Slide {id}",
+      "previousSlide": "Previous slide",
+      "nextSlide": "Next slide",
+      "slides": {
+        "caseBuilder": {
+          "title": "Build Your Case, Spin for Prizes",
+          "subtitle": "Select up to 20 items, get a transparent quote, and spin with provably fair 1/N odds. Every spin is recorded and verifiable.",
+          "cta": "Start Building",
+          "highlight": "Fair Play Guaranteed"
+        },
+        "pricing": {
+          "title": "Transparent Pricing, No Surprises",
+          "subtitle": "Prices are locked before you spin. See exactly what you pay: average item price plus a small commission. No hidden fees.",
+          "cta": "View History",
+          "highlight": "Price Breakdown Included"
+        },
+        "wallet": {
+          "title": "Your Wallet, Your Control",
+          "subtitle": "Top up your berry balance, track every transaction, and manage your spin history all in one place.",
+          "cta": "Open Profile",
+          "highlight": "Full Ledger Access"
+        }
+      }
+    },
+    "features": {
+      "fair": {
+        "title": "Provably Fair",
+        "description": "Every spin uses verifiable 1/N probability. No weighted outcomes."
+      },
+      "instant": {
+        "title": "Instant Results",
+        "description": "Spin results are determined and recorded immediately."
+      },
+      "gifts": {
+        "title": "Gift Codes",
+        "description": "Redeem gift codes for bonus berries on your spins."
+      }
+    },
+    "stats": {
+      "fairProbability": "Fair Probability",
+      "availableItems": "Available Items",
+      "maxCaseSize": "Max Case Size",
+      "verifiable": "Verifiable"
+    },
+    "topItems": {
+      "title": "Premium Items",
+      "subtitle": "High-value items for bigger cases",
+      "addToCase": "Add to Case"
+    },
+    "itemId": "ID: {id}",
+    "cta": {
+      "title": "Ready to Start Spinning?",
+      "subtitle": "Build your first case with items from our catalog and experience fair, transparent prize draws.",
+      "primary": "Build a Case",
+      "secondary": "View History"
+    }
+  },
   "spin": {
     "summary": "Spin Summary",
     "equalOdds": "Equal Odds",
+    "equalOddsHint": "Each active item has the same chance to win: 1 / N.",
     "selected": "Selected",
-    "activeItems": "Active Items",
-    "promoCode": "Promo Code",
-    "giftCode": "Gift Code",
-    "promoPlaceholder": "Enter promo code",
-    "giftPlaceholder": "Enter gift code",
+    "activeItems": "Active",
+    "caseSectionTitle": "Case",
+    "controlsSectionTitle": "Controls",
+    "code": "Code",
+    "codePlaceholder": "Promo / gift code",
     "calculatePrice": "Calculate Price",
+    "activateCode": "Activate code",
     "probability": "Probability",
     "avgPrice": "Avg Item Price",
     "commission": "Commission",
     "discount": "Discount",
     "total": "Total",
+    "rateHint": "Rate: 1 berry = {rate} RUB",
     "errorTitle": "Error",
     "emptyTitle": "No items selected",
     "emptyDescription": "Add at least one item to your case to get started.",
@@ -73,11 +237,245 @@
     "spinning": "Spinning...",
     "findingPrize": "Finding your prize...",
     "resultTitle": "You won:",
+    "caseIdleMessage": "You haven't won anything yet — spin to test your luck.",
+    "noItemsYet": "No items yet",
+    "latestResult": "Latest",
+    "historyTitle": "Won items",
+    "historyEmpty": "You haven't won anything yet — spin to test your luck.",
+    "clearHistory": "Clear history",
+    "fullHistoryToggle": "Show full history",
     "odds": "Odds",
     "recorded": "Results are recorded with an idempotency key for verification.",
     "retryQuote": "Retry quote",
     "retrySpin": "Retry spin",
+    "quoteEmptyNoItems": "Probability: no items yet",
+    "quoteEmptyNoItemsHint": "Add items to your case to prepare a spin.",
+    "quoteEmptyNoQuote": "Probability is not calculated yet",
+    "quoteEmptyNoQuoteHint": "Activate a code or calculate the quote before spinning.",
+    "invalidCodeToast": "Invalid code",
     "offlineTitle": "You are offline",
-    "offlineDescription": "Reconnect to request quote and execute spins."
+    "offlineDescription": "Reconnect to request quote and execute spins.",
+    "errors": {
+      "insufficientFunds": "Not enough berries in your wallet to complete the spin.",
+      "noSelectedItems": "Select at least one active item to continue.",
+      "network": "Network issue detected. Check your connection and try again.",
+      "invalidQuote": "The quote is no longer valid. Recalculate the price and try again.",
+      "invalidPromo": "Promo code is invalid or expired.",
+      "invalidGift": "Gift code is invalid, expired, or already used.",
+      "invalidCode": "Code is invalid or expired.",
+      "tooManyItems": "Too many items selected. Remove some items and try again.",
+      "rateLimited": "Too many requests. Please wait a bit and try again.",
+      "unauthorized": "Your session has expired. Sign in again and retry.",
+      "generic": "Could not complete the action. Please try again."
+    },
+    "products": {
+      "searchPlaceholder": "Search items...",
+      "cardSelectedAria": "Selected item {item}",
+      "cardSelectAria": "Select item {item}",
+      "includeAria": "Include item {item}",
+      "excludeAria": "Exclude item {item}",
+      "include": "Include",
+      "exclude": "Exclude",
+      "selectedTitle": "Selected items",
+      "selectedHint": "Manage your spin cart here: include, exclude, or remove products.",
+      "selectedEmpty": "No items selected yet.",
+      "selectedEmptyAction": "Open catalog",
+      "openCatalog": "Add from catalog",
+      "catalogTitle": "Catalog",
+      "noItemsFound": "No items match your search."
+    },
+    "compose": {
+      "title": "Case Builder",
+      "subtitle": "Build your case and spin to win",
+      "selectedItems": "{selected} / {max} items",
+      "hint": "Select items below to add them to your case. Each item has equal 1/N odds.",
+      "capacity": "Case capacity",
+      "availableItemsTitle": "Available Items",
+      "availableItemsDescription": "Click to add items to your case",
+      "itemsCount": "{count} items",
+      "operationFailed": "Operation Failed",
+        "readyToCalculateTitle": "Ready to spin?",
+        "readyToCalculateDescription": "Quote updates automatically when case items change. If you entered a code, click \"Activate code\".",
+      "howItWorksTitle": "How it works",
+      "steps": {
+        "selectItems": "Select items to add to your case (max 20)",
+        "enterCodes": "Optionally enter one promo or gift code",
+        "calculate": "Price is calculated automatically when your case changes",
+        "spin": "Click \"Spin Now\" to win one item at random",
+        "note": "Each item has equal 1/N probability. Results are recorded and verifiable."
+      }
+    }
+  },
+  "profile": {
+    "overview": {
+      "title": "Profile",
+      "subtitle": "Manage your account and wallet",
+      "notSignedIn": "You are not signed in."
+    },
+    "history": {
+      "title": "Spin History",
+      "subtitle": "All your past spins and results",
+      "totalSpins": "{count} total spins",
+      "loadMore": "Load More",
+      "details": {
+        "title": "Spin Details",
+        "notFound": "Spin details are unavailable.",
+        "finalPrice": "Final paid",
+        "basePrice": "Base price",
+        "commission": "Commission",
+        "odds": "Odds",
+        "createdAt": "Created",
+        "committedAt": "Committed",
+        "discountTitle": "Discount & Codes",
+        "discountAmount": "Discount",
+        "noCode": "No code was applied",
+        "compositionTitle": "Spin composition",
+        "winner": "Winner"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "Latest updates about your spins, moderation, and wallet",
+      "unreadCount": "{count} unread",
+      "loadedCount": "{count} loaded",
+      "filters": {
+        "all": "All",
+        "unread": "Unread"
+      },
+      "actions": {
+        "marking": "Marking…",
+        "markAllRead": "Mark all as read",
+        "updating": "Updating…",
+        "markRead": "Mark as read"
+      },
+      "status": {
+        "read": "Read",
+        "unread": "Unread"
+      },
+      "type": "Type: {type}",
+      "empty": {
+        "unread": "All caught up — no unread notifications.",
+        "all": "No notifications yet.",
+        "hint": "New updates will appear here automatically."
+      },
+      "errors": {
+        "notFound": "Notification no longer exists.",
+        "generic": "Could not update notification right now."
+      }
+    },
+    "panel": {
+      "userIdLabel": "User ID",
+      "balanceLabel": "Berry Balance",
+      "onHoldLabel": "On hold:",
+      "topup": {
+        "title": "Top Up Wallet",
+        "testMode": "Test Mode",
+        "amountPlaceholder": "Amount",
+        "minAmountHint": "Minimum top-up: {amount} RUB",
+        "rateHint": "Rate: 1 berry = {rate} RUB",
+        "submit": "Top Up",
+        "statusLabel": "Status",
+        "providerLabel": "Provider",
+        "errorLabel": "Error",
+        "errors": {
+          "invalidAmount": "Top-up amount is invalid.",
+          "dailyLimit": "Daily top-up limit reached. Try again tomorrow.",
+          "monthlyLimit": "Monthly top-up limit reached. Try again next month.",
+          "generic": "Could not create top-up. Please try again."
+        },
+        "states": {
+          "idle": "Idle",
+          "creating": "Creating payment",
+          "awaiting_redirect": "Waiting for redirect",
+          "redirecting": "Redirecting to provider",
+          "confirming": "Confirming payment",
+          "processing": "Payment processing",
+          "done": "Top up completed",
+          "failed": "Payment failed",
+          "canceled": "Payment canceled"
+        }
+      },
+      "quickActions": {
+        "title": "Quick Actions",
+        "spinCase": "Spin Case",
+        "history": "History",
+        "notifications": "Notifications",
+        "redeemCode": "Use Code"
+      }
+    }
+  },
+  "gifts": {
+    "errors": {
+      "invalidCode": "Gift code is invalid.",
+      "expiredCode": "Gift code has expired.",
+      "alreadyUsed": "Gift code has already been used.",
+      "generic": "Could not process gift code. Please try again."
+    },
+    "issue": {
+      "pageTitle": "Issue Gift Codes",
+      "pageSubtitle": "Create codes for discounts on spins",
+      "cardTitle": "Create Gift Code",
+      "cardDescription": "Generate a new gift code for users to redeem",
+      "form": {
+        "maxUses": {
+          "label": "Max Uses",
+          "hint": "How many times code can be used"
+        },
+        "discount": {
+          "label": "Discount (Berries)",
+          "hint": "Berry discount on spin"
+        },
+        "ttl": {
+          "label": "TTL (Hours)",
+          "hint": "0 = no expiration"
+        },
+        "creating": "Creating...",
+        "submit": "Create Gift Code",
+        "errorTitle": "Error",
+        "successTitle": "Gift Code Created Successfully!",
+        "copy": "Copy",
+        "copied": "Copied!",
+        "discountValue": "{value} berries",
+        "discountSuffix": "discount"
+      }
+    },
+    "redeem": {
+      "pageTitle": "Redeem Gift Code",
+      "pageSubtitle": "Enter your code to get berries",
+      "cardTitle": "Redeem Code",
+      "cardDescription": "Enter a gift code to add berries to your wallet",
+      "form": {
+        "codeLabel": "Gift Code",
+        "codePlaceholder": "Enter your gift code",
+        "submit": "Redeem",
+        "hint": "Enter the code you received and click redeem",
+        "errorTitle": "Redemption Failed",
+        "successTitle": "Gift Code Redeemed!",
+        "berriesAdded": "berries added",
+        "codeLabelInline": "Code",
+        "instructions": {
+          "title": "How to use gift codes",
+          "step1": "Enter your gift code in the field above",
+          "step2": "Click \"Redeem\" to apply the code",
+          "step3": "Berries will be available for your next spin"
+        }
+      }
+    }
+  },
+  "history": {
+    "status": {
+      "completed": "Completed",
+      "pending": "Pending",
+      "failed": "Failed"
+    },
+    "berries": "berries",
+    "odds": "Odds: 1/{odds}",
+    "details": {
+      "open": "Open details"
+    },
+    "empty": {
+      "title": "No spins yet",
+      "subtitle": "Your spin history will appear here."
+    }
   }
 }

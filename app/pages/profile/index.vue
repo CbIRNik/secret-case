@@ -5,9 +5,10 @@ import ProfilePanel from '~~/app/features/session/ui/ProfilePanel.vue';
 
 const core = useCore();
 const sessionStore = core.stores.session();
-const amount = ref(10000);
+const amount = ref(0);
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 
 definePageMeta({
   middleware: ['auth'],
@@ -26,24 +27,34 @@ async function startTopup() {
     return;
   }
 
-  const result = await sessionStore.startTopupFlow(amount.value);
-  if (result.action !== 'redirect' || !result.redirectUrl || !import.meta.client) {
+  const roundedAmount = Number.isFinite(amount.value) ? Math.round(amount.value) : 0;
+  const normalizedAmount = Math.max(0, roundedAmount);
+  if (normalizedAmount < 1000) {
     return;
   }
 
-  const callbackUrl = new URL('/profile', window.location.origin);
-  callbackUrl.searchParams.set('topupId', result.topupId);
-  if (result.provider) {
-    callbackUrl.searchParams.set('provider', result.provider);
-  }
+  try {
+    const result = await sessionStore.startTopupFlow(normalizedAmount);
+    if (result.action !== 'redirect' || !result.redirectUrl || !import.meta.client) {
+      return;
+    }
 
-  const redirectUrl = new URL(result.redirectUrl, window.location.origin);
-  if (!redirectUrl.searchParams.has('returnTo')) {
-    redirectUrl.searchParams.set('returnTo', callbackUrl.toString());
-  }
+    const callbackUrl = new URL('/profile', window.location.origin);
+    callbackUrl.searchParams.set('topupId', result.topupId);
+    if (result.provider) {
+      callbackUrl.searchParams.set('provider', result.provider);
+    }
 
-  sessionStore.markTopupRedirecting();
-  await navigateTo(redirectUrl.toString(), { external: true });
+    const redirectUrl = new URL(result.redirectUrl, window.location.origin);
+    if (!redirectUrl.searchParams.has('returnTo')) {
+      redirectUrl.searchParams.set('returnTo', callbackUrl.toString());
+    }
+
+    sessionStore.markTopupRedirecting();
+    await navigateTo(redirectUrl.toString(), { external: true });
+  } catch {
+    // Error is already normalized and stored in sessionStore.topupError.
+  }
 }
 
 async function processTopupReturnFromRoute() {
@@ -77,14 +88,18 @@ await callOnce('profile-topup-return', async () => {
     <!-- Header -->
     <div class="border-b bg-background/80 backdrop-blur-sm">
       <div class="mx-auto flex h-14 max-w-2xl items-center gap-4 px-4 sm:px-6">
-        <Button as-child variant="ghost" size="icon" class="h-8 w-8">
-          <NuxtLink to="/">
-            <ArrowLeft class="size-4" />
-          </NuxtLink>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="h-8 w-8"
+          @click="router.back()"
+        >
+          <ArrowLeft class="size-4" />
         </Button>
         <div>
-          <h1 class="text-lg font-semibold">Profile</h1>
-          <p class="text-xs text-muted-foreground">Manage your account and wallet</p>
+          <h1 class="text-lg font-semibold">{{ t('profile.overview.title') }}</h1>
+          <p class="text-xs text-muted-foreground">{{ t('profile.overview.subtitle') }}</p>
         </div>
       </div>
     </div>
@@ -105,7 +120,7 @@ await callOnce('profile-topup-return', async () => {
           />
         </template>
         <div v-else class="py-12 text-center text-muted-foreground">
-          <p>You are not signed in.</p>
+          <p>{{ t('profile.overview.notSignedIn') }}</p>
         </div>
       </div>
     </div>

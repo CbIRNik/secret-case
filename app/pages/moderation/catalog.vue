@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 const core = useCore();
 const moderationStore = core.stores.moderationCatalog();
 const rejectReasonById = ref<Record<string, string>>({});
+const { formatDualPriceMinor } = usePriceDisplay();
 
 definePageMeta({
   middleware: ['moderator'],
@@ -139,7 +140,7 @@ await callOnce('moderation-catalog-bootstrap', async () => {
                     <span class="text-border">|</span>
                     <span class="flex items-center gap-1">
                       <Cherry class="size-3.5 text-primary" />
-                      {{ (item.priceMinor / 100).toLocaleString() }} RUB
+                      {{ formatDualPriceMinor(item.priceMinor) }}
                     </span>
                   </div>
                 </div>

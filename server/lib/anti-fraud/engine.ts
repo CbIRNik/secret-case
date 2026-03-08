@@ -227,7 +227,7 @@ export const antiFraudEngine: AntiFraudEngine = {
     }
 
     const user = await repository.findUserById(input.userId);
-    if (user) {
+    if (user && input.action !== 'GIFT_REDEEM') {
       const accountAgeMs = Date.now() - new Date(user.createdAt).getTime();
       const cooldownMs = cooldownMinutes * oneMinuteMs;
       if (cooldownMinutes > 0 && accountAgeMs >= 0 && accountAgeMs < cooldownMs) {

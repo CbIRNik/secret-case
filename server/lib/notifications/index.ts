@@ -38,6 +38,7 @@ export async function notifySpinResult(
     title: 'Spin completed',
     body: `You won "${payload.winningTitle}" for ${payload.finalPriceBerries} berries.`,
     spinId: payload.spinId,
+    winningTitle: payload.winningTitle,
     finalPriceBerries: payload.finalPriceBerries,
   });
 }

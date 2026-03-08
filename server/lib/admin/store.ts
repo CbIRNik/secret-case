@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3';
+import { Prisma } from '@prisma/client';
 import { listUsers } from '../m1-store';
 import { getPrismaClient } from '../persistence/prisma-client';
 
@@ -54,6 +55,10 @@ const APP_CONFIG_EXPERIMENTS_KEY = '__admin.experiments';
 
 const nowIso = () => new Date().toISOString();
 const randomId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+const toPrismaJson = (value: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull =>
+  value === null || value === undefined
+    ? Prisma.JsonNull
+    : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
 
 function isPrismaDriver(event: H3Event) {
   const config = useRuntimeConfig(event);
@@ -159,8 +164,8 @@ export async function setAdminConfig(event: H3Event, patch: Partial<Record<Admin
     entries.map(([key, value]) =>
       prisma.appConfig.upsert({
         where: { key },
-        update: { value },
-        create: { key, value },
+        update: { value: toPrismaJson(value) },
+        create: { key, value: toPrismaJson(value) },
       }),
     ),
   );
@@ -185,11 +190,11 @@ export async function deleteAdminConfigKey(event: H3Event, key: string) {
 async function readSystemArray<T>(event: H3Event, key: string, fallback: T[]): Promise<T[]> {
   if (!isPrismaDriver(event)) {
     if (key === APP_CONFIG_AUDIT_KEY) {
-      return memoryState.auditLogs as T[];
+      return memoryState.auditLogs as unknown as T[];
     }
 
     if (key === APP_CONFIG_EXPERIMENTS_KEY) {
-      return memoryState.experiments as T[];
+      return memoryState.experiments as unknown as T[];
     }
 
     return fallback;
@@ -198,18 +203,18 @@ async function readSystemArray<T>(event: H3Event, key: string, fallback: T[]): P
   const prisma = getPrismaClient();
   const row = await prisma.appConfig.findUnique({ where: { key } });
   const data = row?.value;
-  return Array.isArray(data) ? (data as T[]) : fallback;
+  return Array.isArray(data) ? (data as unknown as T[]) : fallback;
 }
 
 async function writeSystemArray<T>(event: H3Event, key: string, value: T[]) {
   if (!isPrismaDriver(event)) {
     if (key === APP_CONFIG_AUDIT_KEY) {
-      memoryState.auditLogs = value as AdminAuditLogEntry[];
+      memoryState.auditLogs = value as unknown as AdminAuditLogEntry[];
       return;
     }
 
     if (key === APP_CONFIG_EXPERIMENTS_KEY) {
-      memoryState.experiments = value as AdminExperiment[];
+      memoryState.experiments = value as unknown as AdminExperiment[];
       return;
     }
 
@@ -219,8 +224,8 @@ async function writeSystemArray<T>(event: H3Event, key: string, value: T[]) {
   const prisma = getPrismaClient();
   await prisma.appConfig.upsert({
     where: { key },
-    update: { value },
-    create: { key, value },
+    update: { value: toPrismaJson(value) },
+    create: { key, value: toPrismaJson(value) },
   });
 }
 

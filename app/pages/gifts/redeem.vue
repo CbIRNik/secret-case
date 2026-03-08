@@ -6,6 +6,7 @@ import RedeemGiftForm from '~~/app/features/gifts/ui/RedeemGiftForm.vue';
 
 const core = useCore();
 const giftStore = core.stores.giftCodes();
+const { t } = useI18n();
 
 const code = ref('');
 
@@ -32,8 +33,8 @@ async function onRedeem() {
           </NuxtLink>
         </Button>
         <div>
-          <h1 class="text-lg font-semibold">Redeem Gift Code</h1>
-          <p class="text-xs text-muted-foreground">Enter your code to get berries</p>
+          <h1 class="text-lg font-semibold">{{ t('gifts.redeem.pageTitle') }}</h1>
+          <p class="text-xs text-muted-foreground">{{ t('gifts.redeem.pageSubtitle') }}</p>
         </div>
       </div>
     </div>
@@ -47,8 +48,8 @@ async function onRedeem() {
               <Ticket class="size-5 text-primary" />
             </div>
             <div>
-              <CardTitle>Redeem Code</CardTitle>
-              <CardDescription>Enter a gift code to add berries to your wallet</CardDescription>
+              <CardTitle>{{ t('gifts.redeem.cardTitle') }}</CardTitle>
+              <CardDescription>{{ t('gifts.redeem.cardDescription') }}</CardDescription>
             </div>
           </div>
         </CardHeader>

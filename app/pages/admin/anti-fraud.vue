@@ -45,20 +45,20 @@ const { data, pending, refresh } = await useFetch<SignalsResponse>('/api/v1/admi
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between gap-4">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 class="text-lg font-semibold">Anti-fraud signals</h1>
         <p class="text-sm text-muted-foreground">Risk feed and manual review queue.</p>
       </div>
-      <button class="rounded border px-3 py-1 text-sm" @click="() => refresh()">Refresh</button>
+      <button class="w-full rounded border px-3 py-1 text-sm sm:w-auto" @click="() => refresh()">Refresh</button>
     </div>
 
     <div v-if="pending">Loading...</div>
     <template v-else>
       <section class="mb-6">
         <h2 class="mb-2 text-sm font-semibold">Manual review queue ({{ data.manualReview.length }})</h2>
-        <div class="overflow-auto rounded border">
-          <table class="w-full table-auto text-xs">
+        <div class="overflow-x-auto rounded border">
+          <table class="w-full min-w-[760px] table-auto text-xs">
             <thead>
               <tr class="text-left">
                 <th class="p-2">Time</th>
@@ -72,11 +72,11 @@ const { data, pending, refresh } = await useFetch<SignalsResponse>('/api/v1/admi
             <tbody>
               <tr v-for="row in data.manualReview" :key="`${row.id}-manual`" class="border-t">
                 <td class="p-2">{{ new Date(row.createdAt).toLocaleString() }}</td>
-                <td class="p-2">{{ row.user?.email ?? row.userId }}</td>
+                <td class="p-2 break-all">{{ row.user?.email ?? row.userId }}</td>
                 <td class="p-2">{{ row.action }}</td>
                 <td class="p-2 font-medium">{{ row.riskScore }}</td>
-                <td class="p-2">{{ row.reason }}</td>
-                <td class="p-2">{{ row.signals.map((signal) => signal.code).join(', ') }}</td>
+                <td class="p-2 break-words">{{ row.reason }}</td>
+                <td class="p-2 break-words">{{ row.signals.map((signal) => signal.code).join(', ') }}</td>
               </tr>
             </tbody>
           </table>
@@ -85,8 +85,8 @@ const { data, pending, refresh } = await useFetch<SignalsResponse>('/api/v1/admi
 
       <section>
         <h2 class="mb-2 text-sm font-semibold">Recent decisions ({{ data.recent.length }})</h2>
-        <div class="overflow-auto rounded border">
-          <table class="w-full table-auto text-xs">
+        <div class="overflow-x-auto rounded border">
+          <table class="w-full min-w-[760px] table-auto text-xs">
             <thead>
               <tr class="text-left">
                 <th class="p-2">Time</th>
@@ -100,13 +100,13 @@ const { data, pending, refresh } = await useFetch<SignalsResponse>('/api/v1/admi
             <tbody>
               <tr v-for="row in data.recent" :key="row.id" class="border-t">
                 <td class="p-2">{{ new Date(row.createdAt).toLocaleString() }}</td>
-                <td class="p-2">{{ row.user?.email ?? row.userId }}</td>
+                <td class="p-2 break-all">{{ row.user?.email ?? row.userId }}</td>
                 <td class="p-2">{{ row.action }}</td>
                 <td class="p-2" :class="row.allowed ? 'text-emerald-600' : 'text-red-600'">
                   {{ row.allowed ? 'allow' : 'reject' }}
                 </td>
                 <td class="p-2">{{ row.riskScore }}</td>
-                <td class="p-2">{{ row.country ?? '—' }} / {{ row.ipAddress ?? '—' }}</td>
+                <td class="p-2 break-all">{{ row.country ?? '—' }} / {{ row.ipAddress ?? '—' }}</td>
               </tr>
             </tbody>
           </table>

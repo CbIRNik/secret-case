@@ -13,15 +13,15 @@ export default defineEventHandler(async (event) => {
   const user = await requireBuyerRole(event);
   const body = await readValidatedBody(event, z.object({ code: promoCodeSchema }));
 
-  await requireAntiFraudPass(event, {
-    action: 'GIFT_REDEEM',
-    userId: user.id,
-  });
-
   const result = await withIdempotency(event, repository, {
     route: '/api/v1/gifts/redeem',
     userId: user.id,
     run: async () => {
+      await requireAntiFraudPass(event, {
+        action: 'GIFT_REDEEM',
+        userId: user.id,
+      });
+
       const redeemed = await redeemGiftCode({
         repository,
         userId: user.id,

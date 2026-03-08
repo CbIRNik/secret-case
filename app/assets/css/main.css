@@ -171,6 +171,12 @@
   --sidebar-ring: oklch(0.68 0.2 350);
 }
 
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition-property: none !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -182,6 +188,29 @@
 }
 
 @layer components {
+  [data-sonner-toaster] {
+    --normal-bg: var(--card);
+    --normal-border: color-mix(in oklch, var(--border) 75%, transparent);
+    --normal-text: var(--card-foreground);
+    --success-bg: color-mix(in oklch, var(--success) 16%, var(--card));
+    --success-border: color-mix(in oklch, var(--success) 36%, var(--border));
+    --success-text: var(--card-foreground);
+    --error-bg: color-mix(in oklch, var(--destructive) 14%, var(--card));
+    --error-border: color-mix(in oklch, var(--destructive) 42%, var(--border));
+    --error-text: var(--card-foreground);
+    --warning-bg: color-mix(in oklch, var(--warning) 18%, var(--card));
+    --warning-border: color-mix(in oklch, var(--warning) 40%, var(--border));
+    --warning-text: var(--card-foreground);
+    --info-bg: color-mix(in oklch, var(--primary) 12%, var(--card));
+    --info-border: color-mix(in oklch, var(--primary) 34%, var(--border));
+    --info-text: var(--card-foreground);
+  }
+
+  [data-sonner-toast] {
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 30px color-mix(in oklch, var(--foreground) 10%, transparent);
+  }
+
   .skip-link {
     @apply absolute left-3 top-3 z-[120] -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-transform focus:translate-y-0;
   }

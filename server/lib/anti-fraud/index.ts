@@ -49,6 +49,11 @@ export async function evaluateAntiFraud(event: H3Event, input: AntiFraudEvaluate
 }
 
 export async function requireAntiFraudPass(event: H3Event, input: AntiFraudEvaluateInput) {
+  const config = useRuntimeConfig(event);
+  if ((config.mvp.authProvider as string) === 'mock') {
+    return;
+  }
+
   const decision = await evaluateAntiFraud(event, input);
   if (!decision.allowed) {
     throw createError({

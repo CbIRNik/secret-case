@@ -105,7 +105,7 @@ async function loadReport(id: string) {
         <input v-model="form.treatmentValue" class="rounded-md border px-3 py-2 text-sm" placeholder="treatment value" />
       </div>
       <textarea v-model="form.description" class="mt-2 w-full rounded-md border px-3 py-2 text-sm" rows="2" placeholder="description" />
-      <button class="mt-3 rounded-md border px-3 py-2 text-sm" @click="createNew">Create</button>
+      <button class="mt-3 w-full rounded-md border px-3 py-2 text-sm sm:w-auto" @click="createNew">Create</button>
     </section>
 
     <section class="space-y-3">
@@ -120,8 +120,8 @@ async function loadReport(id: string) {
         </select>
       </div>
 
-      <div class="overflow-auto rounded-lg border">
-        <table class="w-full text-sm">
+      <div class="overflow-x-auto rounded-lg border">
+        <table class="w-full min-w-[760px] text-sm">
           <thead>
             <tr class="bg-muted/50 text-left">
               <th class="px-4 py-2">Key</th>
@@ -159,8 +159,8 @@ async function loadReport(id: string) {
     <section v-if="report" class="rounded-lg border p-4">
       <h3 class="mb-2 font-medium">Experiment report ({{ report.status }})</h3>
       <p class="mb-3 text-xs text-muted-foreground">Generated at: {{ new Date(report.generatedAt).toLocaleString() }}</p>
-      <div class="overflow-auto">
-        <table class="w-full text-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] text-sm">
           <thead>
             <tr class="bg-muted/50 text-left">
               <th class="px-4 py-2">Variant</th>

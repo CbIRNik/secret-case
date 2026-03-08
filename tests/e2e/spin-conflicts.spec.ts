@@ -31,6 +31,9 @@ test.describe('Spin conflicts', () => {
     const productIds = (catalog.items as Array<{ id: string }>).slice(0, 2).map((item) => item.id);
 
     const quoteResponse = await request.post('/api/v1/spins/quote', {
+      headers: {
+        'x-antifraud-mock': 'allow',
+      },
       data: {
         productIds,
       },
@@ -41,6 +44,7 @@ test.describe('Spin conflicts', () => {
     const executeResponse = await request.post('/api/v1/spins', {
       headers: {
         'Idempotency-Key': 'price-change-conflict',
+        'x-antifraud-mock': 'allow',
       },
       data: {
         productIds,

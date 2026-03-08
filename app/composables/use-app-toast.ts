@@ -1,28 +1,58 @@
+import { toast } from "vue-sonner"
+
 export type AppToast = {
-  id: string
+  id: string | number
   title: string
   description?: string
   variant?: "default" | "destructive"
 }
 
-const TOAST_TIMEOUT_MS = 5000
+export type AppToastPromise<T = unknown> = {
+  promise: Promise<T>
+  loading: string
+  success: string | ((value: T) => string)
+  error?: string | ((error: unknown) => string) | false
+}
 
 export function useAppToast() {
-  const toasts = useState<AppToast[]>("app-toasts", () => [])
-
-  function dismissToast(id: string) {
-    toasts.value = toasts.value.filter((toast) => toast.id !== id)
+  function dismissToast(id: string | number) {
+    toast.dismiss(id)
   }
 
-  function pushToast(toast: Omit<AppToast, "id">) {
-    const id = `${Date.now()}_${Math.floor(Math.random() * 10000)}`
-    toasts.value = [...toasts.value, { id, ...toast }]
-    setTimeout(() => dismissToast(id), TOAST_TIMEOUT_MS)
+  function pushToast<T>(
+    toastPayload: Omit<AppToast, "id"> | AppToastPromise<T>,
+  ) {
+    if ("promise" in toastPayload) {
+      return toast.promise(toastPayload.promise, {
+        loading: toastPayload.loading,
+        success: toastPayload.success,
+        error:
+          toastPayload.error === false
+            ? undefined
+            : (toastPayload.error ?? "Something went wrong"),
+      })
+    }
+
+    const show =
+      toastPayload.variant === "destructive" ? toastError : toastDefault
+    const id = show(toastPayload.title, {
+      description: toastPayload.description,
+    })
+    return id
   }
 
   return {
-    toasts,
     pushToast,
     dismissToast,
   }
 }
+
+const toastDefault = (
+  title: string,
+  options: { description?: string },
+) => toast(title, options)
+
+const toastError = (
+  title: string,
+  options: { description?: string },
+) => toast.error(title, options)

@@ -8,7 +8,7 @@ export type AppNavLink = {
 }
 
 export const appNavLinks: AppNavLink[] = [
-  { to: "/", labelKey: "nav.catalog" },
+  { to: "/catalog", labelKey: "nav.catalog" },
   {
     to: "/spin/compose",
     labelKey: "nav.spin",

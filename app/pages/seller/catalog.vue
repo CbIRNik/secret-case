@@ -16,6 +16,7 @@ interface ProductRow {
 
 const core = useCore();
 const sellerCatalogStore = core.stores.sellerCatalog();
+const { formatDualPriceMinor } = usePriceDisplay();
 
 const title = ref('');
 const priceMinor = ref(10000);
@@ -280,8 +281,7 @@ await callOnce('seller-catalog-bootstrap', async () => {
                   <div class="flex items-center gap-3">
                     <div class="flex items-center gap-1.5">
                       <Cherry class="size-4 text-primary" />
-                      <span class="tabular-nums font-semibold">{{ (item.priceMinor / 100).toLocaleString() }}</span>
-                      <span class="text-xs text-muted-foreground">RUB</span>
+                      <span class="tabular-nums font-semibold">{{ formatDualPriceMinor(item.priceMinor) }}</span>
                     </div>
                     <Button variant="ghost" size="icon" class="h-8 w-8" @click="startEdit(item)">
                       <Pencil class="size-4" />

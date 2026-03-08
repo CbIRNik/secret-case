@@ -68,6 +68,18 @@ export interface NotificationRecord {
   createdAt: string;
 }
 
+export interface SpinItemRecord {
+  id: string;
+  productId: string;
+  title: string;
+  priceMinor: number;
+  currency: 'RUB';
+  included: boolean;
+  isWinner: boolean;
+  orderIndex: number;
+  createdAt: string;
+}
+
 export interface SpinRecord {
   id: string;
   userId: string;
@@ -76,13 +88,28 @@ export interface SpinRecord {
   status: 'COMMITTED';
   oddsN: number;
   finalPriceBerries: number;
+  discountBerries?: number;
+  commissionBerries?: number;
+  appliedPromoCode?: string | null;
+  appliedGiftCode?: string | null;
   winningItem: {
     id: string;
     title: string;
     priceMinor: number;
     currency: 'RUB';
   };
+  items?: SpinItemRecord[];
   createdAt: string;
+  committedAt?: string | null;
+  failedAt?: string | null;
+}
+
+export interface SpinDetailRecord extends SpinRecord {
+  discountBerries: number;
+  commissionBerries: number;
+  appliedPromoCode: string | null;
+  appliedGiftCode: string | null;
+  items: SpinItemRecord[];
 }
 
 export interface IdempotencyRecord {

@@ -1,5 +1,5 @@
 import { createError } from 'h3';
-import { findCatalogProductsByIdsRaw } from './m1-catalog';
+import { listCatalogProductsRaw } from './m1-catalog';
 import type { PersistenceRepository } from './persistence/contract';
 import type { CatalogProduct } from './m1-catalog';
 
@@ -37,25 +37,26 @@ function buildQuoteToken(items: CatalogProduct[]) {
 }
 
 function resolveSelectedProducts(productIds: string[], excludedProductIds: string[]) {
-  const requested = Array.from(new Set(productIds));
   const excluded = new Set(excludedProductIds);
-  const rawSelected = findCatalogProductsByIdsRaw(requested);
-  const selectedMap = new Map(rawSelected.map((item) => [item.id, item]));
-  const missingIds = requested.filter((id) => !selectedMap.has(id));
+  const catalogById = new Map(listCatalogProductsRaw().map((item) => [item.id, item]));
+  const missingIds = Array.from(new Set(productIds.filter((id) => !catalogById.has(id))));
   if (missingIds.length > 0) {
     throw new SpinConflictError('PRODUCT_REMOVED', 'Some products were removed from catalog', {
       productIds: missingIds,
     });
   }
 
-  const blockedItems = rawSelected.filter((item) => item.status === 'BLOCKED');
+  const selected = productIds
+    .map((id) => catalogById.get(id))
+    .filter((item): item is CatalogProduct => Boolean(item))
+    .filter((item) => !excluded.has(item.id));
+
+  const blockedItems = selected.filter((item) => item.status === 'BLOCKED');
   if (blockedItems.length > 0) {
     throw new SpinConflictError('PRODUCT_BLOCKED', 'Some products are blocked', {
-      productIds: blockedItems.map((item) => item.id),
+      productIds: Array.from(new Set(blockedItems.map((item) => item.id))),
     });
   }
-
-  const selected = rawSelected.filter((item) => !excluded.has(item.id));
   if (selected.length === 0) {
     throw createError({ statusCode: 422, statusMessage: 'No eligible products after filtering' });
   }
@@ -66,6 +67,7 @@ function resolveSelectedProducts(productIds: string[], excludedProductIds: strin
 function computeQuoteInternal(
   productIds: string[],
   excludedProductIds: string[],
+  berriesPerRuble: number,
   commissionBerries: number,
   discountBerries = 0,
   appliedPromoCode: string | null = null,
@@ -74,7 +76,7 @@ function computeQuoteInternal(
   const selected = resolveSelectedProducts(productIds, excludedProductIds);
 
   const avgPriceMinor = Math.round(selected.reduce((sum, p) => sum + p.priceMinor, 0) / selected.length);
-  const avgBerries = Math.round(avgPriceMinor / 100);
+  const avgBerries = Math.round((avgPriceMinor / 100) * berriesPerRuble);
 
   return {
     items: selected,
@@ -92,6 +94,7 @@ function computeQuoteInternal(
 export function quoteSpin(params: {
   productIds: string[];
   excludedProductIds?: string[];
+  berriesPerRuble: number;
   commissionBerries: number;
   discountBerries?: number;
   appliedPromoCode?: string | null;
@@ -100,6 +103,7 @@ export function quoteSpin(params: {
   return computeQuoteInternal(
     params.productIds,
     params.excludedProductIds ?? [],
+    params.berriesPerRuble,
     params.commissionBerries,
     params.discountBerries ?? 0,
     params.appliedPromoCode ?? null,
@@ -121,8 +125,11 @@ export async function executeSpin(params: {
   userId: string;
   productIds: string[];
   excludedProductIds?: string[];
+  berriesPerRuble: number;
   commissionBerries: number;
   discountBerries?: number;
+  appliedPromoCode?: string | null;
+  appliedGiftCode?: string | null;
   idempotencyKey: string;
   quoteToken?: string;
 }): Promise<{
@@ -141,6 +148,7 @@ export async function executeSpin(params: {
   const quote = computeQuoteInternal(
     params.productIds,
     params.excludedProductIds ?? [],
+    params.berriesPerRuble,
     params.commissionBerries,
     params.discountBerries ?? 0,
   );
@@ -169,12 +177,26 @@ export async function executeSpin(params: {
   });
 
   const winningItem = selectWinner(quote.items, `${params.userId}:${params.idempotencyKey}`);
+  const winnerIndex = quote.items.findIndex((item) => item.id === winningItem.id);
 
   const spin = await params.repository.pushSpin({
     userId: params.userId,
     status: 'COMMITTED',
     oddsN: quote.oddsN,
     finalPriceBerries: quote.finalPriceBerries,
+    discountBerries: quote.discountBerries,
+    commissionBerries: quote.commissionBerries,
+    appliedPromoCode: params.appliedPromoCode ?? null,
+    appliedGiftCode: params.appliedGiftCode ?? null,
+    items: quote.items.map((item, index) => ({
+      productId: item.id,
+      title: item.title,
+      priceMinor: item.priceMinor,
+      currency: item.currency,
+      included: true,
+      isWinner: index === (winnerIndex === -1 ? 0 : winnerIndex),
+      orderIndex: index,
+    })),
     winningItem,
   });
 
@@ -183,4 +205,8 @@ export async function executeSpin(params: {
 
 export function getUserSpinHistory(repository: PersistenceRepository, userId: string) {
   return repository.listSpins(userId);
+}
+
+export function getUserSpinById(repository: PersistenceRepository, userId: string, spinId: string) {
+  return repository.getSpinById(userId, spinId);
 }

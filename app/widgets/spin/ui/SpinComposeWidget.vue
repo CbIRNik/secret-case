@@ -13,6 +13,13 @@ const core = useCore();
 const sessionStore = core.stores.session();
 const spinStore = core.stores.spinComposer();
 const abStore = core.stores.abFlags();
+const { t } = useI18n();
+const spinErrorText = computed(() => (spinStore.errorKey ? t(spinStore.errorKey) : null));
+const showSpinErrorAlert = computed(() =>
+  spinStore.errorKey !== 'spin.errors.invalidPromo'
+  && spinStore.errorKey !== 'spin.errors.invalidGift'
+  && spinStore.errorKey !== 'spin.errors.invalidCode',
+);
 
 const selectionProgress = computed(() => Math.min(100, Math.round((spinStore.selectedCount / 20) * 100)));
 const progressColorClass = computed(() => {
@@ -29,6 +36,9 @@ if (!session.value?.authenticated) {
 await sessionStore.refreshMe();
 await abStore.load(['spin_button_variant']);
 await spinStore.loadProducts();
+onMounted(() => {
+  spinStore.restorePersistedState();
+});
 </script>
 
 <template>
@@ -47,8 +57,8 @@ await spinStore.loadProducts();
               <Gamepad2 class="size-5 text-primary" />
             </div>
             <div>
-              <h1 class="text-lg font-semibold">Case Builder</h1>
-              <p class="text-xs text-muted-foreground">Build your case and spin to win</p>
+              <h1 class="text-lg font-semibold">{{ t('spin.compose.title') }}</h1>
+              <p class="text-xs text-muted-foreground">{{ t('spin.compose.subtitle') }}</p>
             </div>
           </div>
         </div>
@@ -76,18 +86,18 @@ await spinStore.loadProducts();
                 :variant="spinStore.selectedCount >= 20 ? 'destructive' : 'secondary'"
                 class="tabular-nums"
               >
-                {{ spinStore.selectedCount }} / 20 items
+                {{ t('spin.compose.selectedItems', { selected: spinStore.selectedCount, max: 20 }) }}
               </Badge>
             </div>
             <p class="text-sm text-muted-foreground">
-              Select items below to add them to your case. Each item has equal 1/N odds.
+              {{ t('spin.compose.hint') }}
             </p>
           </div>
           
           <div class="flex items-center gap-4">
             <div class="w-48">
               <div class="mb-1.5 flex justify-between text-xs">
-                <span class="text-muted-foreground">Case capacity</span>
+                <span class="text-muted-foreground">{{ t('spin.compose.capacity') }}</span>
                 <span class="font-medium">{{ selectionProgress }}%</span>
               </div>
               <Progress :model-value="selectionProgress" :class="['h-2.5 rounded-full', progressColorClass]" />
@@ -103,20 +113,20 @@ await spinStore.loadProducts();
           <CardHeader class="pb-4">
             <div class="flex items-center justify-between">
               <div>
-                <CardTitle class="text-lg">Available Items</CardTitle>
-                <CardDescription>Click to add items to your case</CardDescription>
+                <CardTitle class="text-lg">{{ t('spin.compose.availableItemsTitle') }}</CardTitle>
+                <CardDescription>{{ t('spin.compose.availableItemsDescription') }}</CardDescription>
               </div>
               <Badge variant="outline" class="tabular-nums">
-                {{ spinStore.products.length }} items
+                {{ t('spin.compose.itemsCount', { count: spinStore.products.length }) }}
               </Badge>
             </div>
           </CardHeader>
           <CardContent>
-            <SpinProductsList 
-              :products="spinStore.products" 
-              :selected-ids="spinStore.selectedIds"
-              :excluded-ids="spinStore.excludedIds"
-              :loading="spinStore.loading"
+              <SpinProductsList 
+                :products="spinStore.products" 
+                :selected-items="spinStore.selectedItems"
+                :excluded-selection-ids="spinStore.excludedIds"
+                :loading="spinStore.loading"
               @add="spinStore.addToSpin" 
               @remove="spinStore.removeFromSpin"
               @exclude="spinStore.excludeItem"
@@ -128,18 +138,18 @@ await spinStore.loadProducts();
         <!-- Controls Section -->
         <div class="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <!-- Error Alert -->
-          <Alert v-if="spinStore.errorText" variant="destructive">
+          <Alert v-if="spinErrorText && showSpinErrorAlert" variant="destructive">
             <TriangleAlert class="size-4" />
-            <AlertTitle>Operation Failed</AlertTitle>
-            <AlertDescription>{{ spinStore.errorText }}</AlertDescription>
+            <AlertTitle>{{ t('spin.compose.operationFailed') }}</AlertTitle>
+            <AlertDescription>{{ spinErrorText }}</AlertDescription>
           </Alert>
 
           <!-- Info Alert -->
           <Alert v-else-if="!spinStore.quote && spinStore.selectedCount > 0" class="border-primary/20 bg-primary/5">
             <Sparkles class="size-4 text-primary" />
-            <AlertTitle>Ready to calculate?</AlertTitle>
+            <AlertTitle>{{ t('spin.compose.readyToCalculateTitle') }}</AlertTitle>
             <AlertDescription>
-              Click "Calculate Price" to get your quote. The quote is required before spinning.
+              {{ t('spin.compose.readyToCalculateDescription') }}
             </AlertDescription>
           </Alert>
 
@@ -147,17 +157,18 @@ await spinStore.loadProducts();
           <SpinControls
             :selected-count="spinStore.selectedCount"
             :excluded-count="spinStore.excludedIds?.length ?? 0"
-            :promo-code="spinStore.promoCode"
-            :gift-code="spinStore.giftCode"
+            :code="spinStore.code"
             :spinning="spinStore.spinning"
-            :error-text="spinStore.errorText"
+            :error-key="spinStore.errorKey"
+            :error-text="spinErrorText"
             :quote="spinStore.quote"
             :spin-result="spinStore.spinResult"
+            :spin-history="spinStore.spinSessionHistory"
             :cta-variant="abStore.getStringFlag('spin_button_variant', 'primary') as 'primary' | 'secondary'"
             @quote="spinStore.fetchQuote"
             @spin="spinStore.submitSpin"
-            @update:promo-code="spinStore.promoCode = $event"
-            @update:gift-code="spinStore.giftCode = $event"
+            @clear-history="spinStore.clearSpinHistory"
+            @update:code="spinStore.code = $event"
           />
 
           <!-- Help Card -->
@@ -165,15 +176,15 @@ await spinStore.loadProducts();
             <CardHeader class="pb-3">
               <CardTitle class="flex items-center gap-2 text-sm">
                 <HelpCircle class="size-4" />
-                How it works
+                {{ t('spin.compose.howItWorksTitle') }}
               </CardTitle>
             </CardHeader>
             <CardContent class="space-y-2 text-sm text-muted-foreground">
-              <p><span class="font-medium text-foreground">1.</span> Select items to add to your case (max 20)</p>
-              <p><span class="font-medium text-foreground">2.</span> Optionally enter a promo or gift code</p>
-              <p><span class="font-medium text-foreground">3.</span> Click "Calculate Price" to see the cost</p>
-              <p><span class="font-medium text-foreground">4.</span> Click "Spin Now" to win one item at random</p>
-              <p class="pt-2 text-xs">Each item has equal 1/N probability. Results are recorded and verifiable.</p>
+              <p><span class="font-medium text-foreground">1.</span> {{ t('spin.compose.steps.selectItems') }}</p>
+              <p><span class="font-medium text-foreground">2.</span> {{ t('spin.compose.steps.enterCodes') }}</p>
+              <p><span class="font-medium text-foreground">3.</span> {{ t('spin.compose.steps.calculate') }}</p>
+              <p><span class="font-medium text-foreground">4.</span> {{ t('spin.compose.steps.spin') }}</p>
+              <p class="pt-2 text-xs">{{ t('spin.compose.steps.note') }}</p>
             </CardContent>
           </Card>
         </div>

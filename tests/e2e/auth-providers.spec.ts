@@ -30,7 +30,7 @@ test.describe('Auth providers', () => {
 
   test('login dialog renders all provider buttons in mock mode', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.getByTestId('auth-open-login').click();
 
     for (const providerId of providerIds) {
       await expect(page.locator(`[data-testid="auth-login-${providerId}"]`)).toBeVisible();
@@ -42,4 +42,36 @@ test.describe('Auth providers', () => {
       await expectMockLoginRedirect(request, providerId);
     });
   }
+
+  test('mock logout endpoint clears sb_session and unauthenticates session', async ({ request }) => {
+    const login = await request.get('/api/v1/auth/mock-login?provider=google&returnTo=/', {
+      maxRedirects: 0,
+    });
+    const loginCookie = login.headers()['set-cookie'];
+    expect(loginCookie).toContain('sb_session=');
+    const sessionCookieMatch = loginCookie.match(/sb_session=[^;]+/);
+    expect(sessionCookieMatch).not.toBeNull();
+    const sessionCookie = sessionCookieMatch![0];
+
+    const sessionBefore = await request.get('/api/v1/auth/session', {
+      headers: { cookie: sessionCookie },
+    });
+    expect(sessionBefore.status()).toBe(200);
+    await expect(sessionBefore.json()).resolves.toEqual(
+      expect.objectContaining({ authenticated: true }),
+    );
+
+    const logout = await request.post('/api/v1/auth/logout', {
+      headers: { cookie: sessionCookie },
+    });
+    expect(logout.status()).toBe(200);
+    await expect(logout.json()).resolves.toEqual({ ok: true });
+    expect(logout.headers()['set-cookie']).toContain('sb_session=;');
+
+    const sessionAfter = await request.get('/api/v1/auth/session', {
+      headers: { cookie: 'sb_session=' },
+    });
+    expect(sessionAfter.status()).toBe(200);
+    await expect(sessionAfter.json()).resolves.toEqual({ authenticated: false });
+  });
 });

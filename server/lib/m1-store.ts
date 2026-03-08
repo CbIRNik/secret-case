@@ -2,6 +2,7 @@ import type {
   AuditLogRecord,
   IdempotencyRecord,
   Session,
+  SpinDetailRecord,
   SpinRecord,
   User,
   Wallet,
@@ -412,8 +413,44 @@ export function pushSpin(params: {
   status: "COMMITTED"
   oddsN: number
   finalPriceBerries: number
+  discountBerries?: number
+  commissionBerries?: number
+  appliedPromoCode?: string | null
+  appliedGiftCode?: string | null
   winningItem: CatalogProduct
+  items?: Array<{
+    productId: string
+    title: string
+    priceMinor: number
+    currency: "RUB"
+    included: boolean
+    isWinner: boolean
+    orderIndex: number
+  }>
 }): SpinRecord {
+  const createdAt = now()
+  const normalizedItems = (params.items ?? [
+    {
+      productId: params.winningItem.id,
+      title: params.winningItem.title,
+      priceMinor: params.winningItem.priceMinor,
+      currency: params.winningItem.currency,
+      included: true,
+      isWinner: true,
+      orderIndex: 0,
+    },
+  ]).map((item, index) => ({
+    id: `${nextId("spitem")}_${index}`,
+    productId: item.productId,
+    title: item.title,
+    priceMinor: item.priceMinor,
+    currency: item.currency,
+    included: item.included,
+    isWinner: item.isWinner,
+    orderIndex: item.orderIndex,
+    createdAt,
+  }))
+
   const spin: SpinRecord = {
     id: nextId("spin"),
     userId: params.userId,
@@ -422,13 +459,20 @@ export function pushSpin(params: {
     status: params.status,
     oddsN: params.oddsN,
     finalPriceBerries: params.finalPriceBerries,
+    discountBerries: params.discountBerries ?? 0,
+    commissionBerries: params.commissionBerries ?? 0,
+    appliedPromoCode: params.appliedPromoCode ?? null,
+    appliedGiftCode: params.appliedGiftCode ?? null,
     winningItem: {
       id: params.winningItem.id,
       title: params.winningItem.title,
       priceMinor: params.winningItem.priceMinor,
       currency: params.winningItem.currency,
     },
-    createdAt: now(),
+    items: normalizedItems,
+    createdAt,
+    committedAt: createdAt,
+    failedAt: null,
   }
 
   const items = state.spinsByUser.get(params.userId) ?? []
@@ -440,6 +484,22 @@ export function pushSpin(params: {
 
 export function listSpins(userId: string): SpinRecord[] {
   return state.spinsByUser.get(userId) ?? []
+}
+
+export function getSpinById(userId: string, spinId: string): SpinDetailRecord | null {
+  const spin = (state.spinsByUser.get(userId) ?? []).find((item) => item.id === spinId)
+  if (!spin) {
+    return null
+  }
+
+  return {
+    ...spin,
+    discountBerries: spin.discountBerries ?? 0,
+    commissionBerries: spin.commissionBerries ?? 0,
+    appliedPromoCode: spin.appliedPromoCode ?? null,
+    appliedGiftCode: spin.appliedGiftCode ?? null,
+    items: spin.items ?? [],
+  }
 }
 
 export function createAuditLog(params: {

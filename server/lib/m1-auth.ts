@@ -4,6 +4,7 @@ import { getPersistenceRepository } from "./persistence"
 import type { User } from "./m1-types"
 import { getBetterAuth } from "./better-auth"
 import {
+  deleteCacheValue,
   getCacheValue,
   setCacheValue,
 } from "~~/server/lib/cache"
@@ -88,7 +89,7 @@ export async function getCurrentUser(event: H3Event): Promise<User | null> {
     return null
   }
 
-  const sessionCacheKey = `session:user:${token}`
+  const sessionCacheKey = getSessionUserCacheKey(token)
   const cachedUser = await getCacheValue<User | null>(event, sessionCacheKey)
   if (typeof cachedUser !== "undefined") {
     return cachedUser
@@ -103,6 +104,17 @@ export async function getCurrentUser(event: H3Event): Promise<User | null> {
   const user = await repository.findUserById(session.userId)
   await setCacheValue(event, sessionCacheKey, user, 300)
   return user
+}
+
+export function getSessionUserCacheKey(token: string): string {
+  return `session:user:${token}`
+}
+
+export async function clearSessionUserCache(event: H3Event, token: string | null | undefined): Promise<void> {
+  if (!token) {
+    return
+  }
+  await deleteCacheValue(event, getSessionUserCacheKey(token))
 }
 
 export async function requireUser(event: H3Event): Promise<User> {

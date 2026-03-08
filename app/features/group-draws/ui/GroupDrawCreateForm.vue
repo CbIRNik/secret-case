@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+
 const emit = defineEmits<{
   submit: [payload: {
     title: string;
@@ -44,10 +46,15 @@ function onSubmit() {
       <input v-model.number="maxParticipants" type="number" min="1" class="rounded border px-3 py-2 text-sm" placeholder="Max participants">
     </div>
     <input v-model="scheduledAt" type="datetime-local" class="w-full rounded border px-3 py-2 text-sm">
-    <select v-model="underfillAction" class="w-full rounded border px-3 py-2 text-sm">
-      <option value="EXTEND">Underfill: extend</option>
-      <option value="CANCEL">Underfill: cancel</option>
-    </select>
+    <Select v-model="underfillAction">
+      <SelectTrigger class="w-full">
+        <SelectValue placeholder="Underfill action" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="EXTEND">Underfill: extend</SelectItem>
+        <SelectItem value="CANCEL">Underfill: cancel</SelectItem>
+      </SelectContent>
+    </Select>
     <input
       v-model="itemsRaw"
       class="w-full rounded border px-3 py-2 text-sm"

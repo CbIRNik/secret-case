@@ -3,6 +3,7 @@ import type {
   IdempotencyRecord,
   NotificationRecord,
   Session,
+  SpinDetailRecord,
   SpinRecord,
   User,
   Wallet,
@@ -39,7 +40,20 @@ export interface PushSpinInput {
   status: 'COMMITTED';
   oddsN: number;
   finalPriceBerries: number;
+  discountBerries?: number;
+  commissionBerries?: number;
+  appliedPromoCode?: string | null;
+  appliedGiftCode?: string | null;
   winningItem: CatalogProduct;
+  items?: Array<{
+    productId: string;
+    title: string;
+    priceMinor: number;
+    currency: 'RUB';
+    included: boolean;
+    isWinner: boolean;
+    orderIndex: number;
+  }>;
   type?: 'MANUAL' | 'GROUP';
   groupDrawId?: string;
 }
@@ -116,6 +130,7 @@ export interface PersistenceRepository {
 
   pushSpin(input: PushSpinInput): Promise<SpinRecord>;
   listSpins(userId: string): Promise<SpinRecord[]>;
+  getSpinById(userId: string, spinId: string): Promise<SpinDetailRecord | null>;
 
   findPromoByCode(code: string): Promise<PromoRecord | null>;
   incrementPromoUses(code: string): Promise<void>;
@@ -132,9 +147,14 @@ export interface PersistenceRepository {
   markGiftRedeemed(code: string, userId: string): Promise<void>;
 
   createNotification(input: CreateNotificationInput): Promise<NotificationRecord>;
-  listNotifications(userId: string, options?: { unreadOnly?: boolean; limit?: number }): Promise<NotificationRecord[]>;
+  listNotifications(
+    userId: string,
+    options?: { unreadOnly?: boolean; limit?: number; offset?: number },
+  ): Promise<NotificationRecord[]>;
   markNotificationAsRead(userId: string, notificationId: string): Promise<NotificationRecord | null>;
+  markAllNotificationsAsRead(userId: string): Promise<number>;
   getUnreadNotificationsCount(userId: string): Promise<number>;
+  getNotificationsCount(userId: string, options?: { unreadOnly?: boolean }): Promise<number>;
 
   createAuditLog(input: CreateAuditLogInput): Promise<void>;
 }

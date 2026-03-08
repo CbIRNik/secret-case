@@ -17,6 +17,7 @@ const emit = defineEmits<{
   submit: [];
   'update:code': [value: string];
 }>();
+const { t, te } = useI18n();
 </script>
 
 <template>
@@ -25,14 +26,14 @@ const emit = defineEmits<{
     <div class="space-y-2">
       <Label for="giftCode" class="flex items-center gap-1.5">
         <Ticket class="size-3.5" />
-        Gift Code
+        {{ t('gifts.redeem.form.codeLabel') }}
       </Label>
       <div class="flex gap-2">
         <Input
           id="giftCode"
           data-testid="gift-redeem-code"
           type="text"
-          placeholder="Enter your gift code"
+          :placeholder="t('gifts.redeem.form.codePlaceholder')"
           class="flex-1 font-mono uppercase"
           :value="code"
           @input="emit('update:code', ($event.target as HTMLInputElement).value)"
@@ -46,17 +47,17 @@ const emit = defineEmits<{
           @click="emit('submit')"
         >
           <Loader2 v-if="redeeming" class="size-4 animate-spin" />
-          Redeem
+          {{ t('gifts.redeem.form.submit') }}
         </Button>
       </div>
-      <p class="text-xs text-muted-foreground">Enter the code you received and click redeem</p>
+      <p class="text-xs text-muted-foreground">{{ t('gifts.redeem.form.hint') }}</p>
     </div>
 
     <!-- Error -->
     <Alert v-if="errorText" variant="destructive">
       <AlertCircle class="size-4" />
-      <AlertTitle>Redemption Failed</AlertTitle>
-      <AlertDescription>{{ errorText }}</AlertDescription>
+      <AlertTitle>{{ t('gifts.redeem.form.errorTitle') }}</AlertTitle>
+      <AlertDescription>{{ te(errorText ?? '') ? t(errorText!) : errorText }}</AlertDescription>
     </Alert>
 
     <!-- Success Result -->
@@ -69,29 +70,29 @@ const emit = defineEmits<{
           <PartyPopper class="size-8 text-success" />
         </div>
         
-        <h3 class="text-lg font-semibold">Gift Code Redeemed!</h3>
+        <h3 class="text-lg font-semibold">{{ t('gifts.redeem.form.successTitle') }}</h3>
         
         <div class="mt-4 flex items-center gap-2">
           <Cherry class="size-5 text-primary" />
           <span data-testid="gift-redeem-result-discount" class="text-2xl font-bold tabular-nums">
             +{{ redeemedDiscount }}
           </span>
-          <span class="text-muted-foreground">berries added</span>
+          <span class="text-muted-foreground">{{ t('gifts.redeem.form.berriesAdded') }}</span>
         </div>
 
         <p class="mt-2 text-sm text-muted-foreground">
-          Code: <code data-testid="gift-redeem-result-code" class="font-mono">{{ redeemedCode }}</code>
+          {{ t('gifts.redeem.form.codeLabelInline') }}: <code data-testid="gift-redeem-result-code" class="font-mono">{{ redeemedCode }}</code>
         </p>
       </div>
     </div>
 
     <!-- Instructions -->
     <div v-if="!redeemedCode" class="rounded-lg border border-border/60 bg-muted/30 p-4">
-      <h4 class="mb-2 text-sm font-medium">How to use gift codes</h4>
+      <h4 class="mb-2 text-sm font-medium">{{ t('gifts.redeem.form.instructions.title') }}</h4>
       <ul class="space-y-1 text-sm text-muted-foreground">
-        <li>1. Enter your gift code in the field above</li>
-        <li>2. Click "Redeem" to apply the code</li>
-        <li>3. Berries will be available for your next spin</li>
+        <li>1. {{ t('gifts.redeem.form.instructions.step1') }}</li>
+        <li>2. {{ t('gifts.redeem.form.instructions.step2') }}</li>
+        <li>3. {{ t('gifts.redeem.form.instructions.step3') }}</li>
       </ul>
     </div>
   </div>

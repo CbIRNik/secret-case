@@ -30,7 +30,7 @@ async function save() {
 }
 
 function resetKey(key: string) {
-  return $fetch(`/api/v1/admin/config/${key}`, { method: 'DELETE' }).then(refresh);
+  return $fetch(`/api/v1/admin/config/${key}`, { method: 'DELETE' }).then(() => refresh());
 }
 
 const keys = computed(() => Object.keys(config.value));
@@ -38,18 +38,18 @@ const keys = computed(() => Object.keys(config.value));
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 class="text-2xl font-semibold">Configuration</h2>
         <p class="text-sm text-muted-foreground">Edit runtime-like app parameters.</p>
       </div>
-      <button class="rounded-md border px-3 py-2 text-sm" :disabled="pending || saving" @click="save">Save</button>
+      <button class="w-full rounded-md border px-3 py-2 text-sm sm:w-auto" :disabled="pending || saving" @click="save">Save</button>
     </div>
 
     <div class="space-y-3">
       <div v-for="key in keys" :key="key" class="rounded-lg border p-3">
-        <div class="mb-2 flex items-center justify-between">
-          <label class="text-sm font-medium">{{ key }}</label>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <label class="text-sm font-medium break-all">{{ key }}</label>
           <button class="text-xs text-muted-foreground underline" @click="resetKey(key)">Reset</button>
         </div>
 

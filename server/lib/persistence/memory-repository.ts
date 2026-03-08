@@ -9,6 +9,7 @@ import {
   findTopup,
   findUserByEmail,
   findUserById,
+  getSpinById,
   getIdempotency,
   getWallet,
   listStaleTopups,
@@ -119,6 +120,7 @@ export const memoryRepository: PersistenceRepository = {
   },
   pushSpin: async (input) => pushSpin(input),
   listSpins: async (userId) => listSpins(userId),
+  getSpinById: async (userId, spinId) => getSpinById(userId, spinId),
 
   findPromoByCode: async (code) =>
     state.promoRecords.get(normalizeCode(code)) ?? null,
@@ -182,7 +184,8 @@ export const memoryRepository: PersistenceRepository = {
     const items = state.notificationsByUser.get(userId) ?? []
     const filtered = options?.unreadOnly ? items.filter((item) => !item.read) : items
     const limit = options?.limit && options.limit > 0 ? options.limit : 20
-    return filtered.slice(0, limit)
+    const offset = options?.offset && options.offset > 0 ? options.offset : 0
+    return filtered.slice(offset, offset + limit)
   },
   markNotificationAsRead: async (userId, notificationId) => {
     const items = state.notificationsByUser.get(userId) ?? []
@@ -196,9 +199,29 @@ export const memoryRepository: PersistenceRepository = {
     }
     return target
   },
+  markAllNotificationsAsRead: async (userId) => {
+    const items = state.notificationsByUser.get(userId) ?? []
+    const now = new Date().toISOString()
+    let updatedCount = 0
+    for (const item of items) {
+      if (!item.read) {
+        item.read = true
+        item.readAt = now
+        updatedCount += 1
+      }
+    }
+    return updatedCount
+  },
   getUnreadNotificationsCount: async (userId) => {
     const items = state.notificationsByUser.get(userId) ?? []
     return items.filter((item) => !item.read).length
+  },
+  getNotificationsCount: async (userId, options) => {
+    const items = state.notificationsByUser.get(userId) ?? []
+    if (options?.unreadOnly) {
+      return items.filter((item) => !item.read).length
+    }
+    return items.length
   },
   createAuditLog: async (input) => {
     createAuditLog(input)

@@ -4,6 +4,7 @@ import { Button } from '~/components/ui/button';
 
 const props = defineProps<{
   authError: string | null;
+  returnTo?: string;
 }>();
 
 type AuthProviderId = 'google' | 'github' | 'yandex' | 'telegram';
@@ -29,12 +30,21 @@ function isProviderEnabled(providerId: AuthProviderId) {
   return enabledProviderIds.value.has(providerId);
 }
 
-function getProviderHref(providerId: AuthProviderId) {
-  if (authMode.value === 'better-auth') {
-    return `/api/auth/sign-in/social?provider=${providerId}`;
+function appendReturnTo(href: string) {
+  if (!props.returnTo) {
+    return href;
   }
 
-  return `/api/v1/auth/mock-login?provider=${providerId}`;
+  const separator = href.includes('?') ? '&' : '?';
+  return `${href}${separator}returnTo=${encodeURIComponent(props.returnTo)}`;
+}
+
+function getProviderHref(providerId: AuthProviderId) {
+  if (authMode.value === 'better-auth') {
+    return appendReturnTo(`/api/auth/sign-in/social?provider=${providerId}`);
+  }
+
+  return appendReturnTo(`/api/v1/auth/mock-login?provider=${providerId}`);
 }
 </script>
 
@@ -79,7 +89,7 @@ function getProviderHref(providerId: AuthProviderId) {
     <Button v-if="authMode === 'mock'" as-child variant="secondary" class="w-full justify-center">
       <a
         data-testid="auth-login-seller"
-        href="/api/v1/auth/mock-login?provider=google&role=SELLER"
+        :href="appendReturnTo('/api/v1/auth/mock-login?provider=google&role=SELLER')"
       >
         Войти как Seller (Mock)
       </a>

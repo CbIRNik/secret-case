@@ -16,7 +16,7 @@ const { t } = useI18n()
             <span class="text-lg font-bold">{{ t('common.appName') }}</span>
           </NuxtLink>
           <p class="text-sm leading-relaxed text-muted-foreground">
-            Fair prize draws with transparent 1/N probability. Every spin is recorded and verifiable.
+            {{ t('footer.description') }}
           </p>
         </div>
 
@@ -33,7 +33,7 @@ const { t } = useI18n()
               {{ t('nav.spinHistory') }}
             </NuxtLink>
             <NuxtLink to="/gifts/redeem" class="text-muted-foreground transition-colors hover:text-foreground">
-              Redeem Code
+              {{ t('footer.redeemCode') }}
             </NuxtLink>
           </nav>
         </div>
@@ -43,19 +43,19 @@ const { t } = useI18n()
           <ul class="space-y-2 text-sm text-muted-foreground">
             <li class="flex items-center gap-2">
               <Shield class="size-3.5 text-primary" />
-              Provably fair odds
+              {{ t('footer.featureItems.fairOdds') }}
             </li>
             <li class="flex items-center gap-2">
               <Sparkles class="size-3.5 text-primary" />
-              Instant results
+              {{ t('footer.featureItems.instantResults') }}
             </li>
             <li class="flex items-center gap-2">
               <Gift class="size-3.5 text-primary" />
-              Gift code support
+              {{ t('footer.featureItems.giftCodes') }}
             </li>
             <li class="flex items-center gap-2">
               <Cherry class="size-3.5 text-primary" />
-              Berry wallet system
+              {{ t('footer.featureItems.wallet') }}
             </li>
           </ul>
         </div>

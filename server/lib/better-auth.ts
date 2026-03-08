@@ -7,6 +7,7 @@ export function isBetterAuthEnabled() {
 }
 
 type BetterAuthInstance = {
+  handler(request: Request): Promise<Response>;
   api: {
     getSession(input: { headers: Headers }): Promise<{ user?: { id?: string } } | null>;
   };

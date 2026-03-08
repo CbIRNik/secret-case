@@ -1,180 +1,344 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-import { Cherry, ArrowLeft } from 'lucide-vue-next'
-import { Button } from '~/components/ui/button'
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import SpinControls from '~~/app/features/spin/ui/SpinControls.vue'
-import SpinProductsList from '~~/app/features/spin/ui/SpinProductsList.vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, watch } from "vue";
+import { Cherry, ArrowLeft } from "lucide-vue-next";
+import { Button } from "~/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import SpinControls from "~~/app/features/spin/ui/SpinControls.vue";
+import SpinProductsList from "~~/app/features/spin/ui/SpinProductsList.vue";
 
-const core = useCore()
-const spinStore = core.stores.spinComposer()
-const abStore = core.stores.abFlags()
-const isOnline = useOnline()
-const { t } = useI18n()
-const { pushToast } = useAppToast()
+const core = useCore();
+const spinStore = core.stores.spinComposer();
+const abStore = core.stores.abFlags();
+const router = useRouter();
+const isOnline = useOnline();
+const { t } = useI18n();
+const { pushToast } = useAppToast();
+const leftPanelRef = ref<HTMLElement | null>(null);
+const rightPanelHeight = ref<string | null>(null);
+let leftPanelResizeObserver: ResizeObserver | null = null;
+let syncHeightFrame: number | null = null;
+let mobileSpinScrollTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function getControlsPanelElement() {
+  return (
+    leftPanelRef.value?.querySelector<HTMLElement>(
+      '[data-testid="spin-controls-panel"]',
+    ) ?? null
+  );
+}
+
+if (import.meta.client) {
+  spinStore.restorePersistedState();
+}
 
 definePageMeta({
-  middleware: ['auth'],
-})
+  middleware: ["auth"],
+});
 
-const lastAction = ref<'quote' | 'spin' | null>(null)
+const lastAction = ref<"quote" | "spin" | null>(null);
 
-function handleAdd(productId: string) {
-  spinStore.addToSpin(productId)
+function syncPanelHeights() {
+  if (!import.meta.client) {
+    return;
+  }
+  if (window.innerWidth < 1024) {
+    rightPanelHeight.value = null;
+    return;
+  }
+  const controlsPanel = getControlsPanelElement();
+  const leftPanel = leftPanelRef.value;
+  if (!controlsPanel && !leftPanel) {
+    return;
+  }
+  const measuredPanel = controlsPanel ?? leftPanel;
+  if (!measuredPanel) {
+    return;
+  }
+  rightPanelHeight.value = `${Math.ceil(
+    measuredPanel.getBoundingClientRect().height,
+  )}px`;
 }
 
-function handleRemove(productId: string) {
-  spinStore.removeFromSpin(productId)
+function schedulePanelHeightsSync() {
+  if (!import.meta.client) {
+    return;
+  }
+  if (syncHeightFrame !== null) {
+    cancelAnimationFrame(syncHeightFrame);
+  }
+  syncHeightFrame = requestAnimationFrame(() => {
+    syncHeightFrame = null;
+    syncPanelHeights();
+  });
 }
 
-function handleExclude(productId: string) {
-  spinStore.excludeItem(productId)
+function stabilizeMobileSpinScroll(anchorY: number) {
+  if (!import.meta.client || window.innerWidth >= 1024) {
+    return;
+  }
+  window.scrollTo({ top: anchorY, behavior: "auto" });
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: anchorY, behavior: "auto" });
+  });
+  if (mobileSpinScrollTimeout) {
+    clearTimeout(mobileSpinScrollTimeout);
+  }
+  mobileSpinScrollTimeout = setTimeout(() => {
+    window.scrollTo({ top: anchorY, behavior: "auto" });
+    mobileSpinScrollTimeout = null;
+  }, 450);
 }
 
-function handleInclude(productId: string) {
-  spinStore.includeItem(productId)
+async function handleRemove(selectionId: string) {
+  await spinStore.removeFromSpin(selectionId);
+}
+
+async function handleExclude(selectionId: string) {
+  await spinStore.excludeItem(selectionId);
+}
+
+async function handleInclude(selectionId: string) {
+  await spinStore.includeItem(selectionId);
 }
 
 async function handleQuote() {
   if (!isOnline.value) {
-    return
+    return;
   }
-  lastAction.value = 'quote'
-  await spinStore.fetchQuote()
+  lastAction.value = "quote";
+  await spinStore.fetchQuote();
 }
 
-async function handleSpin() {
+async function handleSpin(anchorY?: number) {
   if (!isOnline.value) {
-    return
+    return;
   }
-  lastAction.value = 'spin'
-  await spinStore.submitSpin()
-}
-
-async function retryQuote() {
-  await handleQuote()
-}
-
-async function retrySpin() {
-  if (spinStore.quote) {
-    await handleSpin()
-    return
-  }
-  await handleQuote()
+  const mobileScrollAnchor =
+    typeof anchorY === "number"
+      ? anchorY
+      : import.meta.client
+        ? window.scrollY
+        : 0;
+  lastAction.value = "spin";
+  const spinToastPromise: Promise<{ itemTitle: string; oddsN: number }> =
+    (async () => {
+      await spinStore.submitSpin();
+      if (!spinStore.spinResult) {
+        throw new Error("spin-result-missing");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 420));
+      return spinStore.spinResult;
+    })();
+  pushToast({
+    promise: spinToastPromise,
+    loading: t("spin.spinning"),
+    success: (result) => `${t("spin.resultTitle")} ${result.itemTitle}`,
+    error: false,
+  });
+  stabilizeMobileSpinScroll(mobileScrollAnchor);
+  await spinToastPromise.catch(() => undefined);
 }
 
 watch(
-  () => spinStore.errorText,
+  () => spinStore.errorKey,
   (value) => {
     if (!value) {
-      return
+      return;
+    }
+    if (
+      value === "spin.errors.invalidPromo" ||
+      value === "spin.errors.invalidGift" ||
+      value === "spin.errors.invalidCode"
+    ) {
+      pushToast({
+        title: t("spin.invalidCodeToast"),
+        variant: "destructive",
+      });
+      spinStore.code = "";
+      spinStore.errorKey = null;
+      return;
     }
     pushToast({
-      title: t('toast.requestFailed'),
-      description: value,
-      variant: 'destructive',
-    })
+      title: t("toast.requestFailed"),
+      description: t(value),
+      variant: "destructive",
+    });
   },
-)
+);
 
 watch(
   isOnline,
   (online, prev) => {
     if (prev === undefined || online === prev) {
-      return
+      return;
     }
 
     if (online) {
-      pushToast({ title: t('toast.online') })
-      if (lastAction.value === 'quote') {
-        void retryQuote()
+      pushToast({ title: t("toast.online") });
+      if (lastAction.value === "quote") {
+        void handleQuote();
       }
     } else {
       pushToast({
-        title: t('toast.offline'),
-        description: t('toast.offlineDesc'),
-        variant: 'destructive',
-      })
+        title: t("toast.offline"),
+        description: t("toast.offlineDesc"),
+        variant: "destructive",
+      });
     }
   },
   { immediate: true },
-)
+);
 
-await callOnce('spin-compose-bootstrap', async () => {
+await callOnce("spin-compose-bootstrap", async () => {
   await Promise.all([
-    abStore.load(['spin_button_variant', 'spin_animation_variant']),
+    abStore.load(["spin_button_variant", "spin_animation_variant"]),
     spinStore.loadProducts(),
-  ])
-})
+  ]);
+});
+
+onMounted(() => {
+  spinStore.restorePersistedState();
+  schedulePanelHeightsSync();
+  leftPanelResizeObserver = new ResizeObserver(() => {
+    schedulePanelHeightsSync();
+  });
+  if (leftPanelRef.value) {
+    leftPanelResizeObserver.observe(leftPanelRef.value);
+    const controlsPanel = getControlsPanelElement();
+    if (controlsPanel) {
+      leftPanelResizeObserver.observe(controlsPanel);
+    }
+  }
+  window.addEventListener("resize", schedulePanelHeightsSync);
+});
+
+onBeforeUnmount(() => {
+  if (syncHeightFrame !== null && import.meta.client) {
+    cancelAnimationFrame(syncHeightFrame);
+    syncHeightFrame = null;
+  }
+  if (mobileSpinScrollTimeout) {
+    clearTimeout(mobileSpinScrollTimeout);
+    mobileSpinScrollTimeout = null;
+  }
+  leftPanelResizeObserver?.disconnect();
+  leftPanelResizeObserver = null;
+  if (import.meta.client) {
+    window.removeEventListener("resize", schedulePanelHeightsSync);
+  }
+});
+
+watch(
+  () => [
+    spinStore.quote,
+    spinStore.spinResult,
+    spinStore.spinning,
+    spinStore.loading,
+  ],
+  async () => {
+    await nextTick();
+    schedulePanelHeightsSync();
+  },
+);
 </script>
 
 <template>
-  <main class="min-h-screen pb-12">
+  <main
+    class="spin-compose-main min-h-screen lg:flex lg:flex-col lg:overflow-hidden lg:pb-0"
+  >
     <div class="border-b bg-background/80 backdrop-blur-sm">
-      <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <div
+        class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6"
+      >
         <div class="flex items-center gap-4">
-          <Button as-child variant="ghost" size="icon" class="h-8 w-8">
-            <NuxtLink to="/">
-              <ArrowLeft class="size-4" />
-            </NuxtLink>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="h-8 w-8"
+            @click="router.back()"
+          >
+            <ArrowLeft class="size-4" />
           </Button>
           <div>
-            <h1 class="text-lg font-semibold">{{ t('seo.route.spin') }}</h1>
-            <p class="text-xs text-muted-foreground">{{ t('seo.defaultDescription') }}</p>
+            <h1 class="text-lg font-semibold">{{ t("seo.route.spin") }}</h1>
+            <p class="text-xs text-muted-foreground">
+              {{ t("seo.defaultDescription") }}
+            </p>
           </div>
         </div>
         <div class="berry-badge">
           <Cherry class="size-4" />
-          <span>{{ t('spin.equalOdds') }}</span>
+          <span>{{ t("spin.equalOdds") }}</span>
         </div>
       </div>
     </div>
 
-    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <Alert v-if="!isOnline" variant="destructive" class="mb-4 border-warning/50 bg-warning/10 text-foreground">
-        <AlertTitle>{{ t('spin.offlineTitle') }}</AlertTitle>
-        <AlertDescription>{{ t('spin.offlineDescription') }}</AlertDescription>
+    <div
+      class="mx-auto max-w-6xl px-4 pt-4 pb-4 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-center lg:pt-10 lg:pb-4"
+    >
+      <Alert
+        v-if="!isOnline"
+        variant="destructive"
+        class="mb-4 border-warning/50 bg-warning/10 text-foreground"
+      >
+        <AlertTitle>{{ t("spin.offlineTitle") }}</AlertTitle>
+        <AlertDescription>{{ t("spin.offlineDescription") }}</AlertDescription>
       </Alert>
 
-      <div class="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div class="space-y-6">
-          <SpinProductsList
-            :products="spinStore.products"
-            :selected-ids="spinStore.selectedIds"
-            :excluded-ids="spinStore.excludedIds"
-            :max-items="20"
-            :loading="spinStore.loading"
-            @add="handleAdd"
-            @remove="handleRemove"
-            @exclude="handleExclude"
-            @include="handleInclude"
-          />
-        </div>
-
-        <div>
+      <div
+        class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:items-stretch"
+      >
+        <div ref="leftPanelRef" class="lg:h-full lg:min-h-0 lg:self-stretch">
           <SpinControls
+            class="min-h-0"
             :selected-count="spinStore.selectedCount"
             :excluded-count="spinStore.excludedIds.length"
-            :promo-code="spinStore.promoCode"
-            :gift-code="spinStore.giftCode"
+            :code="spinStore.code"
             :spinning="spinStore.spinning"
             :loading="spinStore.loading"
             :quote-loading="spinStore.quoteLoading"
             :offline="!isOnline"
-            :error-text="spinStore.errorText"
             :quote="spinStore.quote"
             :spin-result="spinStore.spinResult"
-            :cta-variant="abStore.getStringFlag('spin_button_variant', 'primary') as 'primary' | 'secondary'"
-            :animation-variant="abStore.getStringFlag('spin_animation_variant', 'wheel') as 'wheel' | 'cards'"
+            :cta-variant="
+              abStore.getStringFlag('spin_button_variant', 'primary') as
+                | 'primary'
+                | 'secondary'
+            "
+            :animation-variant="
+              abStore.getStringFlag('spin_animation_variant', 'wheel') as
+                | 'wheel'
+                | 'cards'
+            "
             @quote="handleQuote"
             @spin="handleSpin"
-            @retry-quote="retryQuote"
-            @retry-spin="retrySpin"
-            @update:promo-code="spinStore.promoCode = $event"
-            @update:gift-code="spinStore.giftCode = $event"
+            @update:code="spinStore.code = $event"
+          />
+        </div>
+
+        <div
+          class="lg:min-h-0 lg:self-stretch"
+          :style="rightPanelHeight ? { height: rightPanelHeight } : undefined"
+        >
+          <SpinProductsList
+            class="h-full min-h-0"
+            :products="spinStore.products"
+            :selected-items="spinStore.selectedItems"
+            :excluded-selection-ids="spinStore.excludedIds"
+            :loading="spinStore.loading"
+            @remove="handleRemove"
+            @exclude="handleExclude"
+            @include="handleInclude"
           />
         </div>
       </div>
     </div>
   </main>
 </template>
+
+<style scoped>
+.spin-compose-main {
+  overflow-anchor: none;
+}
+</style>

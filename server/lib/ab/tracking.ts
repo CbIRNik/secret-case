@@ -24,8 +24,9 @@ export async function trackAbEvent(
 
   try {
     const service = createServerAbTestService(event);
+    const flagKey = TRACKING_FLAG_MAP[payload.eventTypeKey]!;
     const decision = await service.decide({
-      flag_key: TRACKING_FLAG_MAP[payload.eventTypeKey],
+      flag_key: flagKey,
       user_id: payload.userId,
     });
 

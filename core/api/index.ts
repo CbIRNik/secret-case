@@ -37,6 +37,10 @@ export interface AuthSessionResponse {
   user?: UserDto;
 }
 
+export interface LogoutResponse {
+  ok: boolean;
+}
+
 export interface TopupCreateResponse {
   topup: {
     id: string;
@@ -140,8 +144,11 @@ export interface SpinQuoteResponse {
 export interface SpinExecuteResponse {
   spin: {
     id: string;
+    status: string;
     oddsN: number;
+    finalPriceBerries: number;
     winningItem: { title: string };
+    createdAt?: string;
   };
 }
 
@@ -150,6 +157,8 @@ export interface SpinHistoryRowDto {
   status: string;
   winningItem: { title: string };
   finalPriceBerries: number;
+  oddsN?: number;
+  createdAt?: string;
 }
 
 export interface SpinHistoryResponse {
@@ -160,6 +169,43 @@ export interface SpinHistoryResponse {
     total: number;
     hasMore: boolean;
   };
+}
+
+export interface SpinHistoryDetailItemDto {
+  id: string;
+  productId: string;
+  title: string;
+  priceMinor: number;
+  currency: 'RUB';
+  included: boolean;
+  isWinner: boolean;
+  orderIndex: number;
+  createdAt: string;
+}
+
+export interface SpinHistoryDetailDto {
+  id: string;
+  status: string;
+  oddsN: number;
+  finalPriceBerries: number;
+  discountBerries: number;
+  commissionBerries: number;
+  appliedPromoCode: string | null;
+  appliedGiftCode: string | null;
+  winningItem: {
+    id: string;
+    title: string;
+    priceMinor: number;
+    currency: 'RUB';
+  };
+  items: SpinHistoryDetailItemDto[];
+  createdAt: string;
+  committedAt?: string | null;
+  failedAt?: string | null;
+}
+
+export interface SpinHistoryDetailResponse {
+  spin: SpinHistoryDetailDto;
 }
 
 export interface GiftCodeResponse {
@@ -237,11 +283,19 @@ export interface GroupDrawEntryDto {
 export interface NotificationsResponse {
   items: NotificationDto[];
   unreadCount: number;
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface NotificationsMarkAllReadResponse {
+  updatedCount: number;
 }
 
 interface SpinQuotePayload {
   productIds: string[];
   excludedProductIds?: string[];
+  code?: string;
   promoCode?: string;
   giftCode?: string;
   quoteToken?: string;
@@ -254,6 +308,10 @@ export function createMvpApi(fetcher: FetchFn) {
     auth: {
       session: () => fetcher<AuthSessionResponse>('/api/v1/auth/session'),
       me: () => fetcher<MeResponse>('/api/v1/me'),
+      logout: () =>
+        fetcher<LogoutResponse>('/api/v1/auth/logout', {
+          method: 'POST',
+        }),
     },
     wallet: {
       createTopup: (payload: { amountMoneyMinor: number; currency: string }, idempotencyKey: string) =>
@@ -354,6 +412,8 @@ export function createMvpApi(fetcher: FetchFn) {
         fetcher<SpinHistoryResponse>('/api/v1/me/history/spins', {
           query,
         }),
+      historyById: (id: string) =>
+        fetcher<SpinHistoryDetailResponse>(`/api/v1/me/history/spins/${id}`),
     },
     gifts: {
       redeem: (code: string, idempotencyKey: string) =>
@@ -369,11 +429,12 @@ export function createMvpApi(fetcher: FetchFn) {
         }),
     },
     notifications: {
-      list: (query?: { unreadOnly?: boolean; limit?: number }) =>
+      list: (query?: { unreadOnly?: boolean; page?: number; pageSize?: number; limit?: number }) =>
         fetcher<NotificationsResponse>('/api/v1/notifications', {
           query,
         }),
       markRead: (id: string) => fetcher<{ item: NotificationDto }>(`/api/v1/notifications/${id}/read`, { method: 'POST' }),
+      markAllRead: () => fetcher<NotificationsMarkAllReadResponse>('/api/v1/notifications/read-all', { method: 'POST' }),
     },
     ab: {
       flags: (keys: string[]) =>

@@ -25,10 +25,10 @@ function fmtPromSummary(name: string, values: number[]) {
 export function getMetricsText() {
   let out = '';
   for (const k of Object.keys(counters)) {
-    out += fmtPromCounter(k, counters[k]);
+    out += fmtPromCounter(k, counters[k] ?? 0);
   }
   for (const k of Object.keys(histograms)) {
-    out += fmtPromSummary(k, histograms[k]);
+    out += fmtPromSummary(k, histograms[k] ?? []);
   }
   return out;
 }

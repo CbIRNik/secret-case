@@ -8,6 +8,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const { toNodeHandler } = await import('better-auth/node');
-  const handler = toNodeHandler(auth);
+  const handler = toNodeHandler(auth.handler);
   await handler(event.node.req, event.node.res);
 });

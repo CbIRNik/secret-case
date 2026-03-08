@@ -27,6 +27,10 @@ function sameOrigin(event: H3Event) {
   return candidateOrigin === requestOrigin;
 }
 
+function hasBrowserOriginHeaders(event: H3Event) {
+  return Boolean(getHeader(event, 'origin') || getHeader(event, 'referer'));
+}
+
 function validCsrfPair(cookieToken: string, headerToken: string) {
   const cookie = Buffer.from(cookieToken);
   const header = Buffer.from(headerToken);
@@ -90,6 +94,10 @@ export default defineEventHandler((event) => {
 
   const sessionCookie = getCookie(event, sessionCookieName);
   if (!sessionCookie) {
+    return;
+  }
+
+  if (!hasBrowserOriginHeaders(event)) {
     return;
   }
 

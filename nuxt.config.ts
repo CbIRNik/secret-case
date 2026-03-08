@@ -1,8 +1,20 @@
 import tailwindcss from "@tailwindcss/vite"
 
+const themeInitScript = `(function(){var d=document.documentElement;var m='system';try{var s=window.localStorage.getItem('spinberry-theme-mode');if(s==='light'||s==='dark'||s==='system'){m=s}}catch(_){ }var p=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=m==='dark'||(m==='system'&&p);d.classList.toggle('dark',dark);d.style.colorScheme=dark?'dark':'light';})();`
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: import.meta.dev },
+  app: {
+    head: {
+      script: [
+        {
+          key: "theme-init",
+          innerHTML: themeInitScript,
+        },
+      ],
+    },
+  },
   runtimeConfig: {
     sentryDsn: process.env.SENTRY_DSN ?? "",
     mvp: {
@@ -90,6 +102,7 @@ export default defineNuxtConfig({
       abPlatformEnabled: process.env.AB_PLATFORM_ENABLED ?? "false",
       abPlatformBaseUrl: process.env.AB_PLATFORM_BASE_URL ?? "http://localhost:8080",
       sentryDsn: process.env.SENTRY_DSN ?? "",
+      walletBerriesRate: process.env.WALLET_BERRIES_RATE ?? "10",
     },
   },
   vite: {

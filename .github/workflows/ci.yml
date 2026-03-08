@@ -54,7 +54,7 @@ jobs:
       - name: Install Playwright browser
         run: bunx playwright install --with-deps chromium
       - name: Start app stack
-        run: AUTH_PROVIDER=mock MVP_PERSISTENCE_DRIVER=memory docker compose up -d postgres redis app
+        run: AUTH_PROVIDER=mock MVP_PERSISTENCE_DRIVER=memory GLOBAL_RATE_LIMIT_PER_MINUTE=10000 MUTATION_RATE_LIMIT_PER_MINUTE=10000 ANTI_FRAUD_MAX_GIFT_REDEEMS_PER_MINUTE=10000 ANTI_FRAUD_MAX_SPINS_PER_MINUTE=10000 ANTI_FRAUD_NEW_ACCOUNT_COOLDOWN_MINUTES=0 docker compose up -d postgres redis app
       - name: Wait for app readiness
         run: |
           for i in {1..60}; do

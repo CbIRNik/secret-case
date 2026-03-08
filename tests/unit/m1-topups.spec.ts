@@ -67,6 +67,27 @@ describe('m1 topups', () => {
     expect(onlySucceeded).toBe(2_000);
   });
 
+  it('calculates credited berries using configured topup rate', () => {
+    const user = createUser({
+      email: `rate-${Date.now()}@example.com`,
+      name: 'Rate User',
+      roles: ['BUYER'],
+      startBonus: 0,
+    });
+
+    const topup = createTopup({
+      userId: user.id,
+      amountMoneyMinor: 1_500,
+      currency: 'RUB',
+      provider: 'mock',
+      idempotencyKey: `rate-${Date.now()}`,
+      rate: 10,
+    });
+
+    expect(topup.rate).toBe(10);
+    expect(topup.berriesCredited).toBe(150);
+  });
+
   it('reconciles stale topups and marks them failed', async () => {
     const user = createUser({
       email: `reconcile-${Date.now()}@example.com`,

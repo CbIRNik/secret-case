@@ -6,6 +6,7 @@ import IssueGiftForm from '~~/app/features/gifts/ui/IssueGiftForm.vue';
 
 const core = useCore();
 const giftStore = core.stores.giftCodes();
+const { t } = useI18n();
 
 definePageMeta({
   middleware: ['seller'],
@@ -35,8 +36,8 @@ async function onCreateGift() {
           </NuxtLink>
         </Button>
         <div>
-          <h1 class="text-lg font-semibold">Issue Gift Codes</h1>
-          <p class="text-xs text-muted-foreground">Create codes for discounts on spins</p>
+          <h1 class="text-lg font-semibold">{{ t('gifts.issue.pageTitle') }}</h1>
+          <p class="text-xs text-muted-foreground">{{ t('gifts.issue.pageSubtitle') }}</p>
         </div>
       </div>
     </div>
@@ -50,8 +51,8 @@ async function onCreateGift() {
               <Gift class="size-5 text-primary" />
             </div>
             <div>
-              <CardTitle>Create Gift Code</CardTitle>
-              <CardDescription>Generate a new gift code for users to redeem</CardDescription>
+              <CardTitle>{{ t('gifts.issue.cardTitle') }}</CardTitle>
+              <CardDescription>{{ t('gifts.issue.cardDescription') }}</CardDescription>
             </div>
           </div>
         </CardHeader>

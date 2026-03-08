@@ -177,6 +177,15 @@ export interface BuildExperimentReportResponse {
   }>;
 }
 
+type PostFetch = <TResponse>(
+  request: string,
+  options: {
+    method: 'POST';
+    headers: Record<string, string>;
+    body?: BodyInit | Record<string, any> | null;
+  },
+) => Promise<TResponse>;
+
 export class ABPlatformApi {
   private readonly basePath: string;
   private actor: ActorContext | null = null;
@@ -296,10 +305,11 @@ export class ABPlatformApi {
       headers['x-ab-actor-roles'] = this.actor.roles.join(',');
     }
 
-    return $fetch<T>(`${this.basePath}/${path}`, {
+    const postFetch = $fetch as unknown as PostFetch;
+    return postFetch<T>(`${this.basePath}/${path}`, {
       method: 'POST',
       headers,
-      body,
+      body: (body ?? null) as BodyInit | Record<string, any> | null,
     });
   }
 }

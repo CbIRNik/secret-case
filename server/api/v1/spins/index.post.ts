@@ -1,4 +1,4 @@
-import { setResponseStatus } from 'h3';
+import { createError, setResponseStatus } from 'h3';
 import { z } from 'zod';
 import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { executeSpin, quoteSpin, SpinConflictError } from '~~/server/lib/m1-spin';
@@ -15,6 +15,7 @@ import { promoCodeSchema, readValidatedBody } from '~~/server/lib/validation';
 const spinBodySchema = z.object({
   productIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
   excludedProductIds: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
+  code: promoCodeSchema.optional(),
   promoCode: promoCodeSchema.optional(),
   giftCode: promoCodeSchema.optional(),
   quoteToken: z.string().trim().min(1).max(10_000).optional(),
@@ -26,6 +27,22 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
 
   const body = await readValidatedBody(event, spinBodySchema);
+  let resolvedPromoCode = body.promoCode;
+  let resolvedGiftCode = body.giftCode;
+
+  if (body.code && !resolvedPromoCode && !resolvedGiftCode) {
+    const [promo, gift] = await Promise.all([
+      repository.findPromoByCode(body.code),
+      repository.findGiftByCode(body.code),
+    ]);
+    if (promo) {
+      resolvedPromoCode = promo.code;
+    } else if (gift) {
+      resolvedGiftCode = gift.code;
+    } else {
+      throw createError({ statusCode: 422, statusMessage: 'Code not found' });
+    }
+  }
 
   await requireAntiFraudPass(event, {
     action: 'SPIN_EXECUTE',
@@ -41,6 +58,7 @@ export default defineEventHandler(async (event) => {
         const baseQuote = quoteSpin({
           productIds: body.productIds,
           excludedProductIds: body.excludedProductIds ?? [],
+          berriesPerRuble: Number(config.mvp.walletBerriesRate),
           commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
         });
 
@@ -48,8 +66,8 @@ export default defineEventHandler(async (event) => {
           repository,
           userId: user.id,
           baseBerries: baseQuote.finalPriceBerries,
-          promoCode: body.promoCode,
-          giftCode: body.giftCode,
+          promoCode: resolvedPromoCode,
+          giftCode: resolvedGiftCode,
         });
 
         const spin = await executeSpin({
@@ -57,8 +75,11 @@ export default defineEventHandler(async (event) => {
           userId: user.id,
           productIds: body.productIds,
           excludedProductIds: body.excludedProductIds ?? [],
+          berriesPerRuble: Number(config.mvp.walletBerriesRate),
           commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
           discountBerries: discount.discountBerries,
+          appliedPromoCode: discount.appliedPromoCode,
+          appliedGiftCode: discount.appliedGiftCode,
           idempotencyKey,
           quoteToken: body.quoteToken,
         });
@@ -66,8 +87,8 @@ export default defineEventHandler(async (event) => {
         await consumeDiscounts({
           repository,
           userId: user.id,
-          promoCode: body.promoCode,
-          giftCode: body.giftCode,
+          promoCode: resolvedPromoCode,
+          giftCode: resolvedGiftCode,
         });
 
         await notifySpinResult(event, {

@@ -51,13 +51,17 @@ export default defineNitroPlugin(async () => {
 
   for (const metric of AB_METRIC_DEFINITIONS) {
     try {
+      const denominatorEventTypeKey =
+        'denominator_event_type_key' in metric ? metric.denominator_event_type_key : undefined;
       await service.upsertMetricDefinition({
         key: metric.key,
         name: metric.name,
         formula_type: metric.formula_type,
         aggregation_unit: metric.aggregation_unit,
         numerator_event_type_key: metric.numerator_event_type_key,
-        denominator_event_type_key: metric.denominator_event_type_key,
+        ...(denominatorEventTypeKey
+          ? { denominator_event_type_key: denominatorEventTypeKey }
+          : {}),
         requires_exposure: metric.requires_exposure,
       });
     } catch {

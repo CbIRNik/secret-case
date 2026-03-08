@@ -20,12 +20,12 @@ const stats = computed(() => data.value ?? {
 
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 class="text-2xl font-semibold">Dashboard</h2>
         <p class="text-sm text-muted-foreground">KPI overview for platform health</p>
       </div>
-      <button class="rounded-md border px-3 py-2 text-sm" :disabled="pending" @click="refresh()">Refresh</button>
+      <button class="w-full rounded-md border px-3 py-2 text-sm sm:w-auto" :disabled="pending" @click="refresh()">Refresh</button>
     </div>
 
     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -43,7 +43,7 @@ const stats = computed(() => data.value ?? {
       </article>
       <article class="rounded-lg border p-4">
         <p class="text-xs text-muted-foreground">Wallet balance / hold</p>
-        <p class="text-2xl font-semibold">{{ stats.walletBalanceBerries }} / {{ stats.walletHoldBerries }}</p>
+        <p class="text-2xl font-semibold break-words">{{ stats.walletBalanceBerries }} / {{ stats.walletHoldBerries }}</p>
       </article>
     </div>
 

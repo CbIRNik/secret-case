@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { createError } from 'h3';
 import {
+  CurrencyCode,
   GiftCodeStatus,
+  ProductSource,
+  ProductStatus,
   PromoStatus,
+  Prisma,
   Role,
   SpinStatus,
   SpinType,
   UserStatus,
+  WalletEntryReason,
   WalletEntryType,
-  type Prisma,
 } from '@prisma/client';
 import { getPrismaClient } from './prisma-client';
 import type {
@@ -176,6 +180,14 @@ function normalizeCode(code: string) {
   return code.trim().toUpperCase();
 }
 
+function parseWalletEntryReason(reason: string): WalletEntryReason {
+  if ((Object.values(WalletEntryReason) as string[]).includes(reason)) {
+    return reason as WalletEntryReason;
+  }
+
+  throw createError({ statusCode: 400, statusMessage: `Invalid wallet entry reason: ${reason}` });
+}
+
 function isDateActive(startsAt: Date | null, expiresAt: Date | null) {
   const nowTs = Date.now();
   const startsAtTs = startsAt ? startsAt.getTime() : null;
@@ -272,12 +284,12 @@ async function createWalletEntryTx(
     data: {
       walletId: wallet.id,
       type: input.type as WalletEntryType,
-      reason: input.reason,
+      reason: parseWalletEntryReason(input.reason),
       amountBerries: input.amountBerries,
       balanceAfter: next.balanceBerries,
       holdAfter: next.holdBerries,
       externalRef: input.externalRef,
-      metadata: (input.metadata ?? null) as Prisma.InputJsonValue | Prisma.JsonNull,
+      metadata: (input.metadata ?? Prisma.JsonNull) as Prisma.InputJsonValue | typeof Prisma.JsonNull,
     },
     include: {
       wallet: {
@@ -654,12 +666,12 @@ export const prismaRepository: PersistenceRepository = {
           route: record.route,
           requestHash: 'n/a',
           responseStatus: record.statusCode,
-          responseBody: (record.response ?? null) as Prisma.InputJsonValue | Prisma.JsonNull,
+          responseBody: (record.response ?? Prisma.JsonNull) as Prisma.InputJsonValue | typeof Prisma.JsonNull,
           expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
         },
         update: {
           responseStatus: record.statusCode,
-          responseBody: (record.response ?? null) as Prisma.InputJsonValue | Prisma.JsonNull,
+          responseBody: (record.response ?? Prisma.JsonNull) as Prisma.InputJsonValue | typeof Prisma.JsonNull,
         },
       })
       .then(() => undefined);
@@ -873,6 +885,21 @@ export const prismaRepository: PersistenceRepository = {
   pushSpin: (input: PushSpinInput) => {
     const prisma = getPrismaClient();
     return prisma.$transaction(async (tx) => {
+      const [promoCode, giftCode] = await Promise.all([
+        input.appliedPromoCode
+          ? tx.promoCode.findUnique({
+              where: { code: input.appliedPromoCode },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+        input.appliedGiftCode
+          ? tx.giftCode.findUnique({
+              where: { code: input.appliedGiftCode },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+
       const spin = await tx.spin.create({
         data: {
           userId: input.userId,
@@ -880,64 +907,108 @@ export const prismaRepository: PersistenceRepository = {
           status: SpinStatus.COMMITTED,
           oddsN: input.oddsN,
           priceBerries: input.finalPriceBerries,
-          commissionBerries: 0,
+          discountBerries: input.discountBerries ?? 0,
+          commissionBerries: input.commissionBerries ?? 0,
+          promoCodeId: promoCode?.id,
+          giftCodeId: giftCode?.id,
           groupDrawId: input.groupDrawId,
           idempotencyKey: `spin_${randomUUID()}`,
           committedAt: now(),
         },
       });
 
-      const item = await tx.spinItem.create({
-        data: {
-          spinId: spin.id,
-          product: {
-            connectOrCreate: {
-              where: { id: input.winningItem.id },
-              create: {
-                id: input.winningItem.id,
-                source: 'LOCAL',
-                sellerId: input.userId,
-                title: input.winningItem.title,
-                priceMinor: input.winningItem.priceMinor,
-                currency: 'RUB',
-                stock: 1,
-                status: 'ACTIVE',
-                version: 1,
-              },
-            },
-          },
-          productVersion: 1,
-          titleSnapshot: input.winningItem.title,
-          priceSnapshotMinor: input.winningItem.priceMinor,
-          currency: 'RUB',
-          included: true,
-          isWinner: true,
-          orderIndex: 0,
+      await tx.product.upsert({
+        where: { id: input.winningItem.id },
+        update: {
+          title: input.winningItem.title,
+          priceMinor: input.winningItem.priceMinor,
+        },
+        create: {
+          id: input.winningItem.id,
+          source: ProductSource.LOCAL,
+          sellerId: input.userId,
+          title: input.winningItem.title,
+          priceMinor: input.winningItem.priceMinor,
+          currency: CurrencyCode.RUB,
+          stock: 1,
+          status: ProductStatus.ACTIVE,
+          version: 1,
         },
       });
+
+      const normalizedItems =
+        input.items && input.items.length > 0
+          ? input.items
+          : [
+              {
+                productId: input.winningItem.id,
+                title: input.winningItem.title,
+                priceMinor: input.winningItem.priceMinor,
+                currency: 'RUB' as const,
+                included: true,
+                isWinner: true,
+                orderIndex: 0,
+              },
+            ];
+
+      const spinItemsData = normalizedItems.map((item) => ({
+        id: randomUUID(),
+        spinId: spin.id,
+        productId: item.productId,
+        productVersion: 1,
+        titleSnapshot: item.title,
+        priceSnapshotMinor: item.priceMinor,
+        currency: item.currency,
+        included: item.included,
+        isWinner: item.isWinner,
+        orderIndex: item.orderIndex,
+      }));
+
+      await tx.spinItem.createMany({
+        data: spinItemsData,
+      });
+
+      const winnerItemRecord = spinItemsData.find((item) => item.isWinner) ?? spinItemsData[0];
 
       await tx.spin.update({
         where: { id: spin.id },
         data: {
-          winningItemId: item.id,
+          winningItemId: winnerItemRecord?.id,
         },
       });
 
-        return {
-          id: spin.id,
-          userId: input.userId,
-          type: (input.type ?? 'MANUAL') as 'MANUAL' | 'GROUP',
-          groupDrawId: input.groupDrawId,
-          status: 'COMMITTED',
+      return {
+        id: spin.id,
+        userId: input.userId,
+        type: (input.type ?? 'MANUAL') as 'MANUAL' | 'GROUP',
+        groupDrawId: input.groupDrawId,
+        status: 'COMMITTED',
         oddsN: input.oddsN,
         finalPriceBerries: input.finalPriceBerries,
+        discountBerries: input.discountBerries ?? 0,
+        commissionBerries: input.commissionBerries ?? 0,
+        appliedPromoCode: input.appliedPromoCode ?? null,
+        appliedGiftCode: input.appliedGiftCode ?? null,
         winningItem: {
           id: input.winningItem.id,
           title: input.winningItem.title,
           priceMinor: input.winningItem.priceMinor,
           currency: input.winningItem.currency,
         },
+        items: spinItemsData.map((item) => ({
+          id: item.id,
+          productId: item.productId,
+          title: item.titleSnapshot,
+          priceMinor: item.priceSnapshotMinor,
+          currency: item.currency as 'RUB',
+          included: item.included,
+          isWinner: item.isWinner,
+          orderIndex: item.orderIndex,
+          createdAt: spin.createdAt.toISOString(),
+        })),
         createdAt: spin.createdAt.toISOString(),
+        committedAt: spin.committedAt?.toISOString() ?? spin.createdAt.toISOString(),
+        failedAt: spin.failedAt?.toISOString() ?? null,
       } satisfies SpinRecord;
     });
   },
@@ -950,6 +1021,8 @@ export const prismaRepository: PersistenceRepository = {
         orderBy: { createdAt: 'desc' },
         include: {
           winningItem: true,
+          promoCode: true,
+          giftCode: true,
         },
       })
       .then((rows) =>
@@ -961,15 +1034,80 @@ export const prismaRepository: PersistenceRepository = {
           status: row.status as 'COMMITTED',
           oddsN: row.oddsN,
           finalPriceBerries: row.priceBerries,
+          discountBerries: row.discountBerries,
+          commissionBerries: row.commissionBerries,
+          appliedPromoCode: row.promoCode?.code ?? null,
+          appliedGiftCode: row.giftCode?.code ?? null,
           winningItem: {
             id: row.winningItem?.productId ?? 'unknown',
             title: row.winningItem?.titleSnapshot ?? 'Unknown item',
             priceMinor: row.winningItem?.priceSnapshotMinor ?? 0,
             currency: 'RUB' as const,
           },
+          items: [],
           createdAt: row.createdAt.toISOString(),
+          committedAt: row.committedAt?.toISOString() ?? null,
+          failedAt: row.failedAt?.toISOString() ?? null,
         })),
       );
+  },
+
+  getSpinById: async (userId: string, spinId: string) => {
+    const prisma = getPrismaClient();
+    const row = await prisma.spin.findFirst({
+      where: {
+        id: spinId,
+        userId,
+      },
+      include: {
+        winningItem: true,
+        promoCode: true,
+        giftCode: true,
+        items: {
+          orderBy: {
+            orderIndex: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: row.id,
+      userId: row.userId,
+      type: row.type as 'MANUAL' | 'GROUP',
+      groupDrawId: row.groupDrawId ?? undefined,
+      status: row.status as 'COMMITTED',
+      oddsN: row.oddsN,
+      finalPriceBerries: row.priceBerries,
+      discountBerries: row.discountBerries,
+      commissionBerries: row.commissionBerries,
+      appliedPromoCode: row.promoCode?.code ?? null,
+      appliedGiftCode: row.giftCode?.code ?? null,
+      winningItem: {
+        id: row.winningItem?.productId ?? 'unknown',
+        title: row.winningItem?.titleSnapshot ?? 'Unknown item',
+        priceMinor: row.winningItem?.priceSnapshotMinor ?? 0,
+        currency: 'RUB',
+      },
+      items: row.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        title: item.titleSnapshot,
+        priceMinor: item.priceSnapshotMinor,
+        currency: item.currency as 'RUB',
+        included: item.included,
+        isWinner: item.isWinner,
+        orderIndex: item.orderIndex,
+        createdAt: item.createdAt.toISOString(),
+      })),
+      createdAt: row.createdAt.toISOString(),
+      committedAt: row.committedAt?.toISOString() ?? null,
+      failedAt: row.failedAt?.toISOString() ?? null,
+    };
   },
 
   createNotification: async (input: CreateNotificationInput) => {
@@ -980,7 +1118,7 @@ export const prismaRepository: PersistenceRepository = {
         type: input.type,
         title: input.title,
         body: input.body,
-        metadata: (input.metadata ?? null) as Prisma.InputJsonValue | Prisma.JsonNull,
+        metadata: (input.metadata ?? Prisma.JsonNull) as Prisma.InputJsonValue | typeof Prisma.JsonNull,
       },
     });
     return mapNotification(row);
@@ -995,6 +1133,7 @@ export const prismaRepository: PersistenceRepository = {
       },
       orderBy: { createdAt: 'desc' },
       take: options?.limit && options.limit > 0 ? options.limit : 20,
+      skip: options?.offset && options.offset > 0 ? options.offset : 0,
     });
     return rows.map(mapNotification);
   },
@@ -1017,12 +1156,36 @@ export const prismaRepository: PersistenceRepository = {
     return mapNotification(updated);
   },
 
+  markAllNotificationsAsRead: async (userId: string) => {
+    const prisma = getPrismaClient();
+    const result = await prisma.notification.updateMany({
+      where: {
+        userId,
+        readAt: null,
+      },
+      data: {
+        readAt: new Date(),
+      },
+    });
+    return result.count;
+  },
+
   getUnreadNotificationsCount: async (userId: string) => {
     const prisma = getPrismaClient();
     return prisma.notification.count({
       where: {
         userId,
         readAt: null,
+      },
+    });
+  },
+
+  getNotificationsCount: async (userId: string, options) => {
+    const prisma = getPrismaClient();
+    return prisma.notification.count({
+      where: {
+        userId,
+        ...(options?.unreadOnly ? { readAt: null } : {}),
       },
     });
   },

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import AppToastViewport from '~~/app/widgets/layout/ui/AppToastViewport.vue'
+import { Toaster } from 'vue-sonner'
+import 'vue-sonner/style.css'
 
 const route = useRoute()
 const { t, locale } = useI18n()
+const { activeMode } = useTheme()
 
 const routeTitleKey = computed(() => {
   const path = route.path
 
   if (path === '/') return 'seo.route.home'
+  if (path.startsWith('/catalog')) return 'seo.route.catalog'
   if (path.startsWith('/spin/compose')) return 'seo.route.spin'
   if (path.startsWith('/profile/history')) return 'seo.route.history'
   if (path.startsWith('/profile')) return 'seo.route.profile'
@@ -22,6 +25,7 @@ const routeTitleKey = computed(() => {
 
 const currentTitle = computed(() => `${t(routeTitleKey.value)} · ${t('common.appName')}`)
 const currentDescription = computed(() => t('seo.defaultDescription'))
+const currentThemeColor = computed(() => (activeMode.value === 'dark' ? '#15121e' : '#f4f3f8'))
 
 useHead(() => ({
   htmlAttrs: {
@@ -34,7 +38,7 @@ useHead(() => ({
     { property: 'og:description', content: currentDescription.value },
     { property: 'og:type', content: 'website' },
     { property: 'og:locale', content: locale.value },
-    { name: 'theme-color', content: '#c33865' },
+    { name: 'theme-color', content: currentThemeColor.value },
   ],
   link: [
     { rel: 'manifest', href: '/manifest.webmanifest' },
@@ -67,5 +71,13 @@ useHead(() => ({
     <NuxtRouteAnnouncer />
     <NuxtPage />
   </NuxtLayout>
-  <AppToastViewport />
+  <ClientOnly>
+    <Toaster
+      :key="`toaster-${activeMode}`"
+      position="top-right"
+      :rich-colors="true"
+      :theme="activeMode"
+      :close-button="true"
+    />
+  </ClientOnly>
 </template>
