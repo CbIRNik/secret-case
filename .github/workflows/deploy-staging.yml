@@ -54,12 +54,15 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Setup kubectl
+        if: ${{ secrets.KUBECONFIG_B64 != '' && secrets.STAGING_BASE_DOMAIN != '' }}
         uses: azure/setup-kubectl@v4
 
       - name: Install envsubst
+        if: ${{ secrets.KUBECONFIG_B64 != '' && secrets.STAGING_BASE_DOMAIN != '' }}
         run: sudo apt-get update && sudo apt-get install -y gettext-base
 
       - name: Configure kubeconfig
+        if: ${{ secrets.KUBECONFIG_B64 != '' && secrets.STAGING_BASE_DOMAIN != '' }}
         env:
           KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
         run: |
@@ -67,6 +70,7 @@ jobs:
           echo "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
 
       - name: Deploy manifests
+        if: ${{ secrets.KUBECONFIG_B64 != '' && secrets.STAGING_BASE_DOMAIN != '' }}
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}:${{ steps.meta.outputs.tag }}
           NAMESPACE: ${{ steps.meta.outputs.namespace }}
@@ -79,3 +83,7 @@ jobs:
           envsubst < infra/k8s/base/deployment.yaml | kubectl -n "$NAMESPACE" apply -f -
           envsubst < infra/k8s/base/ingress.yaml | kubectl -n "$NAMESPACE" apply -f -
           kubectl -n "$NAMESPACE" rollout status deploy/secret-set-app --timeout=180s
+
+      - name: Skip deploy (missing cluster secrets)
+        if: ${{ secrets.KUBECONFIG_B64 == '' || secrets.STAGING_BASE_DOMAIN == '' }}
+        run: echo "Skipping Kubernetes deploy because required secrets are not configured."
