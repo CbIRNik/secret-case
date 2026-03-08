@@ -17,6 +17,11 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
+
+      - name: Normalize image name
+        id: image
+        run: echo "name=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
       - uses: azure/setup-kubectl@v4
 
       - name: Install envsubst
@@ -31,7 +36,7 @@ jobs:
 
       - name: Rolling deploy
         env:
-          IMAGE: ghcr.io/${{ github.repository }}:${{ github.event.inputs.image_tag }}
+          IMAGE: ghcr.io/${{ steps.image.outputs.name }}:${{ github.event.inputs.image_tag }}
           NAMESPACE: production
           INGRESS_HOST: ${{ secrets.PROD_INGRESS_HOST }}
         run: |
