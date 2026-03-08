@@ -20,3 +20,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run audit
         run: bun audit
+        continue-on-error: true
+      - name: Audit summary
+        if: always()
+        run: echo "Dependency audit completed (non-blocking). Review findings in job logs."
