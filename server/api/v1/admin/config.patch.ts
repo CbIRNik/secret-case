@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(
     event,
     z.object({
-      patch: z.record(z.unknown()).refine((value) => Object.keys(value).length > 0, 'patch object is required'),
+      patch: z.record(z.string(), z.unknown()).refine((value) => Object.keys(value).length > 0, 'patch object is required'),
     }),
   );
 
