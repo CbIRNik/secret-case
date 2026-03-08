@@ -289,7 +289,7 @@ watch(
       <div
         class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:items-stretch"
       >
-        <div ref="leftPanelRef" class="lg:h-full lg:min-h-0 lg:self-stretch">
+        <div ref="leftPanelRef" class="min-w-0 lg:h-full lg:min-h-0 lg:self-stretch">
           <SpinControls
             class="min-h-0"
             :selected-count="spinStore.selectedCount"
@@ -318,7 +318,7 @@ watch(
         </div>
 
         <div
-          class="lg:min-h-0 lg:self-stretch"
+          class="min-w-0 lg:min-h-0 lg:self-stretch"
           :style="rightPanelHeight ? { height: rightPanelHeight } : undefined"
         >
           <SpinProductsList

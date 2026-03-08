@@ -182,6 +182,10 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply min-h-screen bg-background font-sans text-foreground antialiased;
   }

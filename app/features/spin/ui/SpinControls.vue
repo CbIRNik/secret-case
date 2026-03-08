@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
 <template>
   <Card
     data-testid="spin-controls-panel"
-    class="surface-panel-elevated min-h-0 bg-muted/20 lg:flex lg:flex-col"
+    class="surface-panel-elevated min-h-0 w-full min-w-0 bg-muted/20 lg:flex lg:flex-col"
     aria-live="polite"
     :aria-busy="spinning || quoteLoading || loading"
   >
@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
       <div class="grid gap-4 lg:min-h-0 lg:grid-cols-2 lg:items-stretch">
         <div
           data-testid="spin-case-section"
-          class="spin-case-section space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="spin-case-section min-w-0 space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-semibold">
@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
             <div
               v-if="spinning || isRevealingResult"
               data-testid="spin-animation"
-              class="spin-animation-shell flex h-full flex-col items-center justify-center gap-2.5"
+              class="spin-animation-shell flex h-full w-full flex-col items-center justify-center gap-2.5"
               role="status"
               aria-live="polite"
               :data-state="spinUiState"
@@ -301,10 +301,10 @@ onBeforeUnmount(() => {
                   aria-hidden="true"
                 />
               </div>
-              <p class="text-sm text-muted-foreground">
-                {{ spinning ? t("spin.findingPrize") : t("spin.resultTitle") }}
-              </p>
-            </div>
+                <p class="text-center text-sm text-muted-foreground">
+                  {{ spinning ? t("spin.findingPrize") : t("spin.resultTitle") }}
+                </p>
+              </div>
 
             <Transition name="spin-result-reveal" appear>
               <div
@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
 
         <div
           data-testid="spin-controls-section"
-          class="space-y-3 rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="min-w-0 space-y-3 rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-semibold">
@@ -585,7 +585,8 @@ onBeforeUnmount(() => {
 }
 
 .spin-reel {
-  width: 13rem;
+  width: min(13rem, 100%);
+  max-width: 100%;
 }
 
 .spin-reel-window {
@@ -613,6 +614,7 @@ onBeforeUnmount(() => {
 .spin-reel-item {
   display: flex;
   min-height: 2.25rem;
+  width: 100%;
   align-items: center;
   justify-content: center;
   border-bottom: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
@@ -621,6 +623,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: 0.01em;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .spin-reel-item:last-child {
