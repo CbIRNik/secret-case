@@ -287,7 +287,7 @@ watch(
       </Alert>
 
       <div
-        class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch"
+        class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,calc((100%-1.5rem)/2))_minmax(0,calc((100%-1.5rem)/2))] lg:items-stretch"
       >
         <div ref="leftPanelRef" class="min-w-0 lg:h-full lg:min-h-0 lg:self-stretch">
           <SpinControls

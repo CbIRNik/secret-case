@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
 
     <CardContent class="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
       <div
-        class="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch"
+        class="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,calc((100%-1rem)/2))_minmax(0,calc((100%-1rem)/2))] lg:items-stretch"
       >
         <div
           data-testid="spin-case-section"
