@@ -169,3 +169,61 @@ test("spin compose mobile keeps viewport stable when spin starts", async ({ page
   expect(afterButtonBox).not.toBeNull()
   expect(Math.abs((afterButtonBox?.y ?? beforeButtonTop) - beforeButtonTop)).toBeLessThan(450)
 })
+
+test("spin compose desktop keeps panel widths stable during spin", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await page.goto("/api/v1/auth/mock-login?provider=google&returnTo=/")
+  await page.waitForURL("**/")
+
+  const catalogResponse = await page.request.get("/api/v1/catalog/products")
+  expect(catalogResponse.ok()).toBeTruthy()
+  const catalogPayload = await catalogResponse.json() as { items: Array<{ id: string }> }
+  const ids = catalogPayload.items.slice(0, 3).map((item) => item.id)
+  expect(ids.length).toBeGreaterThanOrEqual(2)
+  const selectedItems = Array.from({ length: 20 }, (_, index) => ({
+    id: `selection-${index + 1}`,
+    productId: ids[index % ids.length]!,
+  }))
+
+  await page.goto("/spin/compose")
+  await page.waitForURL("**/spin/compose")
+  await page.evaluate((state) => {
+    localStorage.setItem("spinberry-locale", "en")
+    const payload = JSON.stringify({
+      selectedItems: state,
+      excludedIds: [],
+      code: "",
+    })
+    localStorage.setItem("spin-composer-state:v1", payload)
+    sessionStorage.setItem("spin-composer-state:v1", payload)
+  }, selectedItems)
+  await page.reload()
+  await page.waitForURL("**/spin/compose")
+
+  await page.getByTestId("spin-activate-codes-button").click()
+  await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
+  await expect(page.getByTestId("spin-submit-button")).toBeEnabled()
+
+  const controlsPanel = page.getByTestId("spin-controls-panel")
+  const productsPanel = page.getByTestId("spin-products-panel")
+
+  const before = await Promise.all([
+    controlsPanel.boundingBox(),
+    productsPanel.boundingBox(),
+  ])
+  expect(before[0]).not.toBeNull()
+  expect(before[1]).not.toBeNull()
+
+  await page.getByTestId("spin-submit-button").click()
+  await page.waitForTimeout(350)
+
+  const during = await Promise.all([
+    controlsPanel.boundingBox(),
+    productsPanel.boundingBox(),
+  ])
+  expect(during[0]).not.toBeNull()
+  expect(during[1]).not.toBeNull()
+
+  expect(Math.abs((during[0]?.width ?? 0) - (before[0]?.width ?? 0))).toBeLessThan(1)
+  expect(Math.abs((during[1]?.width ?? 0) - (before[1]?.width ?? 0))).toBeLessThan(1)
+})

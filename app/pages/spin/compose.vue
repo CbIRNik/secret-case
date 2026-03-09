@@ -13,8 +13,10 @@ const router = useRouter();
 const isOnline = useOnline();
 const { t } = useI18n();
 const { pushToast } = useAppToast();
+const panelsRowRef = ref<HTMLElement | null>(null);
 const leftPanelRef = ref<HTMLElement | null>(null);
 const rightPanelHeight = ref<string | null>(null);
+const desktopPanelWidth = ref<string | null>(null);
 let leftPanelResizeObserver: ResizeObserver | null = null;
 let syncHeightFrame: number | null = null;
 let mobileSpinScrollTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -57,6 +59,23 @@ function syncPanelHeights() {
   rightPanelHeight.value = `${Math.ceil(
     measuredPanel.getBoundingClientRect().height,
   )}px`;
+}
+
+function syncDesktopPanelWidth() {
+  if (!import.meta.client || window.innerWidth < 1024) {
+    desktopPanelWidth.value = null;
+    return;
+  }
+  const panelsRow = panelsRowRef.value;
+  if (!panelsRow) {
+    return;
+  }
+  const rowRect = panelsRow.getBoundingClientRect();
+  const gap = Number.parseFloat(window.getComputedStyle(panelsRow).columnGap) || 24;
+  const nextPanelWidth = Math.floor((rowRect.width - gap) / 2);
+  if (nextPanelWidth > 0) {
+    desktopPanelWidth.value = `${nextPanelWidth}px`;
+  }
 }
 
 function schedulePanelHeightsSync() {
@@ -199,6 +218,7 @@ await callOnce("spin-compose-bootstrap", async () => {
 onMounted(() => {
   spinStore.restorePersistedState();
   schedulePanelHeightsSync();
+  syncDesktopPanelWidth();
   leftPanelResizeObserver = new ResizeObserver(() => {
     schedulePanelHeightsSync();
   });
@@ -210,6 +230,7 @@ onMounted(() => {
     }
   }
   window.addEventListener("resize", schedulePanelHeightsSync);
+  window.addEventListener("resize", syncDesktopPanelWidth);
 });
 
 onBeforeUnmount(() => {
@@ -225,6 +246,7 @@ onBeforeUnmount(() => {
   leftPanelResizeObserver = null;
   if (import.meta.client) {
     window.removeEventListener("resize", schedulePanelHeightsSync);
+    window.removeEventListener("resize", syncDesktopPanelWidth);
   }
 });
 
@@ -287,11 +309,21 @@ watch(
       </Alert>
 
       <div
-        class="grid grid-cols-1 gap-6 lg:flex lg:min-h-0 lg:flex-1 lg:items-stretch lg:justify-center"
+        ref="panelsRowRef"
+        class="grid grid-cols-1 gap-6 lg:flex lg:min-h-0 lg:flex-1 lg:items-stretch"
       >
         <div
           ref="leftPanelRef"
-          class="min-w-0 lg:h-full lg:min-h-0 lg:w-[max(32rem,min-content)] lg:flex-none lg:self-stretch"
+          class="min-w-0 lg:h-full lg:min-h-0 lg:flex-none lg:self-stretch"
+          :style="
+            desktopPanelWidth
+              ? {
+                  width: desktopPanelWidth,
+                  minWidth: desktopPanelWidth,
+                  maxWidth: desktopPanelWidth,
+                }
+              : undefined
+          "
         >
           <SpinControls
             class="min-h-0"
@@ -321,8 +353,17 @@ watch(
         </div>
 
         <div
-          class="min-w-0 lg:min-h-0 lg:w-[max(32rem,min-content)] lg:flex-none lg:self-stretch"
-          :style="rightPanelHeight ? { height: rightPanelHeight } : undefined"
+          class="min-w-0 lg:min-h-0 lg:flex-none lg:self-stretch"
+          :style="{
+            ...(rightPanelHeight ? { height: rightPanelHeight } : {}),
+            ...(desktopPanelWidth
+              ? {
+                  width: desktopPanelWidth,
+                  minWidth: desktopPanelWidth,
+                  maxWidth: desktopPanelWidth,
+                }
+              : {}),
+          }"
         >
           <SpinProductsList
             class="h-full min-h-0"

@@ -10,12 +10,13 @@ const localeCookie = useCookie<string>('spinberry-locale', {
   sameSite: 'lax',
   path: '/',
 })
+const supportedLocales = new Set(availableLocales as string[])
 
 const persistedLocale = localeCookie.value
 if (
   persistedLocale &&
   persistedLocale !== locale.value &&
-  availableLocales.some((code) => code === persistedLocale)
+  supportedLocales.has(persistedLocale)
 ) {
   await setLocale(persistedLocale as typeof locale.value)
 }
@@ -36,7 +37,7 @@ onMounted(() => {
   if (
     storedLocale &&
     storedLocale !== locale.value &&
-    availableLocales.some((code) => code === storedLocale)
+    supportedLocales.has(storedLocale)
   ) {
     void setLocale(storedLocale as typeof locale.value)
   }
