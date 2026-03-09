@@ -287,11 +287,11 @@ watch(
       </Alert>
 
       <div
-        class="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch lg:justify-center"
+        class="grid grid-cols-1 gap-6 lg:flex lg:min-h-0 lg:flex-1 lg:items-stretch lg:justify-center"
       >
         <div
           ref="leftPanelRef"
-          class="min-w-0 lg:h-full lg:w-[min(32rem,calc((100%-1.5rem)/2))] lg:min-h-0 lg:self-stretch"
+          class="min-w-0 lg:h-full lg:min-h-0 lg:w-[max(32rem,min-content)] lg:flex-none lg:self-stretch"
         >
           <SpinControls
             class="min-h-0"
@@ -321,7 +321,7 @@ watch(
         </div>
 
         <div
-          class="min-w-0 lg:min-h-0 lg:w-[min(32rem,calc((100%-1.5rem)/2))] lg:self-stretch"
+          class="min-w-0 lg:min-h-0 lg:w-[max(32rem,min-content)] lg:flex-none lg:self-stretch"
           :style="rightPanelHeight ? { height: rightPanelHeight } : undefined"
         >
           <SpinProductsList
