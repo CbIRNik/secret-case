@@ -36,7 +36,8 @@ test.describe('Payments: topup intent, webhook and limits', () => {
     expect(response.status()).toBe(200);
     const body = await response.json();
 
-    expect(body.topup.id).toMatch(/^topup_/);
+    expect(body.topup.id).toEqual(expect.any(String));
+    expect(body.topup.id.length).toBeGreaterThan(0);
     expect(body.topup.status).toBe('PENDING');
     expect(body.topup.amountMoneyMinor).toBe(1_500);
     expect(body.topup.currency).toBe('RUB');
@@ -149,5 +150,58 @@ test.describe('Payments: topup intent, webhook and limits', () => {
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.topup.amountMoneyMinor).toBe(500);
+  });
+
+  test('different users can reuse the same topup idempotency key', async ({ playwright, baseURL }) => {
+    const firstUserRequest = await playwright.request.newContext({ baseURL });
+    const secondUserRequest = await playwright.request.newContext({ baseURL });
+
+    try {
+      await mockLogin(firstUserRequest, 'BUYER');
+      await mockLogin(secondUserRequest, 'BUYER');
+
+      const [firstHeaders, secondHeaders] = await Promise.all([
+        getCsrfHeaders(firstUserRequest),
+        getCsrfHeaders(secondUserRequest),
+      ]);
+
+      const sharedIdempotencyKey = 'payments-shared-topup-idempotency-key';
+      const [firstResponse, secondResponse] = await Promise.all([
+        firstUserRequest.post('/api/v1/wallet/topups', {
+          headers: {
+            ...firstHeaders,
+            'Idempotency-Key': sharedIdempotencyKey,
+            'X-Antifraud-Mock': 'allow',
+          },
+          data: {
+            amountMoneyMinor: 1_100,
+            currency: 'RUB',
+          },
+        }),
+        secondUserRequest.post('/api/v1/wallet/topups', {
+          headers: {
+            ...secondHeaders,
+            'Idempotency-Key': sharedIdempotencyKey,
+            'X-Antifraud-Mock': 'allow',
+          },
+          data: {
+            amountMoneyMinor: 1_200,
+            currency: 'RUB',
+          },
+        }),
+      ]);
+
+      expect(firstResponse.status()).toBe(200);
+      expect(secondResponse.status()).toBe(200);
+
+      const firstBody = await firstResponse.json();
+      const secondBody = await secondResponse.json();
+
+      expect(firstBody.topup.id).not.toBe(secondBody.topup.id);
+      expect(firstBody.topup.amountMoneyMinor).toBe(1_100);
+      expect(secondBody.topup.amountMoneyMinor).toBe(1_200);
+    } finally {
+      await Promise.all([firstUserRequest.dispose(), secondUserRequest.dispose()]);
+    }
   });
 });

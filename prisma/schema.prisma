@@ -274,7 +274,7 @@ model WalletTopup {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerPaymentId])
-  @@unique([idempotencyKey])
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
 }
 

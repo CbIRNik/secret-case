@@ -88,6 +88,73 @@ describe('m1 topups', () => {
     expect(topup.berriesCredited).toBeCloseTo(1.5, 2);
   });
 
+  it('reuses the same topup for repeated user idempotency keys', () => {
+    const user = createUser({
+      email: `idem-${Date.now()}@example.com`,
+      name: 'Idempotent User',
+      roles: ['BUYER'],
+      startBonus: 0,
+    });
+
+    const idempotencyKey = `repeatable-topup-${Date.now()}`;
+    const first = createTopup({
+      userId: user.id,
+      amountMoneyMinor: 1_500,
+      currency: 'RUB',
+      provider: 'mock',
+      idempotencyKey,
+      rate: 10,
+    });
+
+    const second = createTopup({
+      userId: user.id,
+      amountMoneyMinor: 1_500,
+      currency: 'RUB',
+      provider: 'mock',
+      idempotencyKey,
+      rate: 10,
+    });
+
+    expect(second.id).toBe(first.id);
+    expect(second.createdAt).toBe(first.createdAt);
+  });
+
+  it('allows different users to reuse the same topup idempotency key', () => {
+    const sharedIdempotencyKey = `shared-topup-${Date.now()}`;
+    const firstUser = createUser({
+      email: `shared-a-${Date.now()}@example.com`,
+      name: 'Shared A',
+      roles: ['BUYER'],
+      startBonus: 0,
+    });
+    const secondUser = createUser({
+      email: `shared-b-${Date.now()}@example.com`,
+      name: 'Shared B',
+      roles: ['BUYER'],
+      startBonus: 0,
+    });
+
+    const first = createTopup({
+      userId: firstUser.id,
+      amountMoneyMinor: 1_000,
+      currency: 'RUB',
+      provider: 'mock',
+      idempotencyKey: sharedIdempotencyKey,
+      rate: 10,
+    });
+    const second = createTopup({
+      userId: secondUser.id,
+      amountMoneyMinor: 2_000,
+      currency: 'RUB',
+      provider: 'mock',
+      idempotencyKey: sharedIdempotencyKey,
+      rate: 10,
+    });
+
+    expect(second.id).not.toBe(first.id);
+    expect(second.userId).toBe(secondUser.id);
+  });
+
   it('reconciles stale topups and marks them failed', async () => {
     const user = createUser({
       email: `reconcile-${Date.now()}@example.com`,

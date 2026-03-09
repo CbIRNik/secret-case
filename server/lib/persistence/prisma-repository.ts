@@ -82,6 +82,10 @@ function readBerryValue(value: unknown, fieldName: string) {
   return normalized;
 }
 
+function isUniqueViolation(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
 function mapUser(user: {
   id: string;
   email: string | null;
@@ -513,6 +517,24 @@ export const prismaRepository: PersistenceRepository = {
           idempotencyKey: input.idempotencyKey,
           status: 'CREATED',
         },
+      })
+      .catch(async (error) => {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+
+        const existing = await prisma.walletTopup.findFirst({
+          where: {
+            userId: input.userId,
+            idempotencyKey: input.idempotencyKey,
+          },
+        });
+
+        if (!existing) {
+          throw error;
+        }
+
+        return existing;
       })
       .then(mapTopup);
   },

@@ -233,6 +233,13 @@ export function createTopup(params: {
   idempotencyKey: string
   rate: number
 }): WalletTopup {
+  const existingTopup = [...state.topups.values()].find(
+    (topup) => topup.userId === params.userId && topup.idempotencyKey === params.idempotencyKey,
+  )
+  if (existingTopup) {
+    return existingTopup
+  }
+
   const berriesCredited = convertMoneyMinorToBerries(
     params.amountMoneyMinor,
     params.rate,
