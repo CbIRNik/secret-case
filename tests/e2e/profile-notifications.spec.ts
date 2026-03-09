@@ -126,4 +126,36 @@ test.describe('Profile notifications page', () => {
     await expect(page.getByTestId('profile-notifications-loading')).toHaveCount(0, { timeout: 15000 })
     await expect(page.getByTestId('profile-notifications-empty')).toBeVisible()
   })
+
+  test('keeps header visible when profile dropdown opens after scroll', async ({ page }) => {
+    await loginWithMockProvider(page)
+    await page.goto('/profile/notifications')
+    await expect(page.getByTestId('profile-notifications-loading')).toHaveCount(0, { timeout: 15000 })
+
+    const header = page.getByTestId('app-header')
+    await expect(header).toBeVisible()
+
+    await page.mouse.wheel(0, 220)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+
+    const beforeOpenBox = await header.boundingBox()
+    expect(beforeOpenBox).not.toBeNull()
+
+    await page.getByTestId('profile-menu-trigger').click()
+    await expect(page.getByTestId('profile-menu-content')).toBeVisible()
+    await expect(header).toBeVisible()
+
+    const openedBox = await header.boundingBox()
+    expect(openedBox).not.toBeNull()
+    expect(Math.abs((openedBox?.y ?? 0) - (beforeOpenBox?.y ?? 0))).toBeLessThanOrEqual(1)
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('profile-menu-content')).toHaveCount(0)
+
+    await page.mouse.wheel(0, -220)
+    await expect(header).toBeVisible()
+    const afterCloseBox = await header.boundingBox()
+    expect(afterCloseBox).not.toBeNull()
+    expect(Math.abs((afterCloseBox?.y ?? 0) - (beforeOpenBox?.y ?? 0))).toBeLessThanOrEqual(1)
+  })
 })

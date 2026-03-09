@@ -214,8 +214,8 @@ model AuthVerification {
 model Wallet {
   id             String   @id @default(cuid())
   userId         String   @unique
-  balanceBerries Int      @default(0)
-  holdBerries    Int      @default(0)
+  balanceBerries Decimal  @default(0) @db.Decimal(18, 2)
+  holdBerries    Decimal  @default(0) @db.Decimal(18, 2)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -229,9 +229,9 @@ model WalletEntry {
   walletId      String
   type          WalletEntryType
   reason        WalletEntryReason
-  amountBerries Int
-  balanceAfter  Int
-  holdAfter     Int
+  amountBerries Decimal           @db.Decimal(18, 2)
+  balanceAfter  Decimal           @db.Decimal(18, 2)
+  holdAfter     Decimal           @db.Decimal(18, 2)
   externalRef   String?
   metadata      Json?
   createdAt     DateTime          @default(now())
@@ -246,7 +246,7 @@ model WalletHold {
   id            String    @id @default(cuid())
   walletId      String
   spinId        String?   @unique
-  amountBerries Int
+  amountBerries Decimal   @db.Decimal(18, 2)
   expiresAt     DateTime
   releasedAt    DateTime?
   createdAt     DateTime  @default(now())
@@ -263,7 +263,7 @@ model WalletTopup {
   amountMoneyMinor  Int
   moneyCurrency     CurrencyCode
   rate              Decimal      @db.Decimal(18, 6)
-  berriesCredited   Int
+  berriesCredited   Decimal      @db.Decimal(18, 2)
   provider          String
   providerPaymentId String?
   idempotencyKey    String
@@ -448,9 +448,9 @@ model Spin {
   oddsN        Int
   sourceCaseId String?
 
-  priceBerries      Int
-  discountBerries   Int @default(0)
-  commissionBerries Int
+  priceBerries      Decimal    @db.Decimal(18, 2)
+  discountBerries   Decimal    @default(0) @db.Decimal(18, 2)
+  commissionBerries Decimal    @db.Decimal(18, 2)
 
   promoCodeId String?
   giftCodeId  String?

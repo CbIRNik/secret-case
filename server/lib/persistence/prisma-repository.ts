@@ -15,6 +15,16 @@ import {
   WalletEntryType,
 } from '@prisma/client';
 import { getPrismaClient } from './prisma-client';
+import {
+  addBerries,
+  coerceNumericValue,
+  compareBerries,
+  convertMoneyMinorToBerries,
+  isValidBerriesAmount,
+  MAX_BERRIES,
+  normalizeBerries,
+  subtractBerries,
+} from '../berries';
 import type {
   CreateAuditLogInput,
   CreateNotificationInput,
@@ -56,6 +66,22 @@ function mapRoles(roles: { role: Role }[]): User['roles'] {
   return roles.map((x) => x.role) as User['roles'];
 }
 
+function readNumber(value: unknown, fieldName: string) {
+  const parsed = coerceNumericValue(value);
+  if (!Number.isFinite(parsed)) {
+    throw createError({ statusCode: 500, statusMessage: `Internal: ${fieldName} is not a finite number` });
+  }
+  return parsed;
+}
+
+function readBerryValue(value: unknown, fieldName: string) {
+  const normalized = normalizeBerries(readNumber(value, fieldName));
+  if (!isValidBerriesAmount(normalized)) {
+    throw createError({ statusCode: 500, statusMessage: `Internal: ${fieldName} exceeds berry precision limits` });
+  }
+  return normalized;
+}
+
 function mapUser(user: {
   id: string;
   email: string | null;
@@ -78,14 +104,14 @@ function mapUser(user: {
 
 function mapWallet(wallet: {
   userId: string;
-  balanceBerries: number;
-  holdBerries: number;
+  balanceBerries: Prisma.Decimal | number | string;
+  holdBerries: Prisma.Decimal | number | string;
   updatedAt: Date;
 }): Wallet {
   return {
     userId: wallet.userId,
-    balanceBerries: wallet.balanceBerries,
-    holdBerries: wallet.holdBerries,
+    balanceBerries: readBerryValue(wallet.balanceBerries, 'Wallet.balanceBerries'),
+    holdBerries: readBerryValue(wallet.holdBerries, 'Wallet.holdBerries'),
     updatedAt: wallet.updatedAt.toISOString(),
   };
 }
@@ -95,10 +121,10 @@ function mapTopup(topup: {
   userId: string;
   amountMoneyMinor: number;
   moneyCurrency: string;
-  berriesCredited: number;
+  berriesCredited: Prisma.Decimal | number | string;
   provider: string;
   providerPaymentId: string | null;
-  rate: Prisma.Decimal;
+  rate: Prisma.Decimal | number | string;
   idempotencyKey: string;
   status: string;
   createdAt: Date;
@@ -109,8 +135,8 @@ function mapTopup(topup: {
     userId: topup.userId,
     amountMoneyMinor: topup.amountMoneyMinor,
     currency: topup.moneyCurrency,
-    berriesCredited: topup.berriesCredited,
-    rate: Number(topup.rate),
+    berriesCredited: readBerryValue(topup.berriesCredited, 'WalletTopup.berriesCredited'),
+    rate: readNumber(topup.rate, 'WalletTopup.rate'),
     provider: topup.provider,
     providerPaymentId: topup.providerPaymentId ?? undefined,
     idempotencyKey: topup.idempotencyKey,
@@ -124,9 +150,9 @@ function mapEntry(entry: {
   id: string;
   type: WalletEntryType;
   reason: string;
-  amountBerries: number;
-  balanceAfter: number;
-  holdAfter: number;
+  amountBerries: Prisma.Decimal | number | string;
+  balanceAfter: Prisma.Decimal | number | string;
+  holdAfter: Prisma.Decimal | number | string;
   externalRef: string | null;
   metadata: Prisma.JsonValue | null;
   createdAt: Date;
@@ -137,9 +163,9 @@ function mapEntry(entry: {
     userId: entry.wallet.userId,
     type: entry.type,
     reason: entry.reason,
-    amountBerries: entry.amountBerries,
-    balanceAfter: entry.balanceAfter,
-    holdAfter: entry.holdAfter,
+    amountBerries: readBerryValue(entry.amountBerries, 'WalletEntry.amountBerries'),
+    balanceAfter: readBerryValue(entry.balanceAfter, 'WalletEntry.balanceAfter'),
+    holdAfter: readBerryValue(entry.holdAfter, 'WalletEntry.holdAfter'),
     externalRef: entry.externalRef ?? undefined,
     metadata: (entry.metadata ?? undefined) as Record<string, unknown> | undefined,
     createdAt: entry.createdAt.toISOString(),
@@ -169,7 +195,10 @@ function mapNotification(row: {
   };
 }
 
-function requireWallet(wallet: { id: string; balanceBerries: number; holdBerries: number } | null, userId: string) {
+function requireWallet(
+  wallet: { id: string; balanceBerries: Prisma.Decimal | number | string; holdBerries: Prisma.Decimal | number | string } | null,
+  userId: string,
+) {
   if (!wallet) {
     throw createError({ statusCode: 404, statusMessage: `Wallet not found for ${userId}` });
   }
@@ -198,47 +227,52 @@ function isDateActive(startsAt: Date | null, expiresAt: Date | null) {
 }
 
 function applyWalletBalance(wallet: { balanceBerries: number; holdBerries: number }, input: PushWalletEntryInput) {
-  const MAX_BERRIES = 1_000_000_000_000; // 1e12
   function checkSafe(n: number, name: string) {
-    if (!Number.isInteger(n) || !Number.isFinite(n)) throw createError({ statusCode: 400, statusMessage: `${name} must be integer` });
+    if (!isValidBerriesAmount(n) || !Number.isFinite(n)) {
+      throw createError({ statusCode: 400, statusMessage: `${name} must be a berry amount with at most 2 decimal places` });
+    }
     if (Math.abs(n) > MAX_BERRIES) throw createError({ statusCode: 400, statusMessage: `${name} exceeds allowed limits` });
   }
 
+  const amountBerries = normalizeBerries(input.amountBerries);
+
   // validate inputs
-  if (!Number.isInteger(input.amountBerries) || input.amountBerries < 0) {
-    throw createError({ statusCode: 400, statusMessage: 'amountBerries must be a non-negative integer' });
+  if (!isValidBerriesAmount(amountBerries) || amountBerries < 0) {
+    throw createError({ statusCode: 400, statusMessage: 'amountBerries must be a non-negative value with at most 2 decimal places' });
   }
 
   checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
   checkSafe(wallet.holdBerries, 'wallet.holdBerries');
 
   if (input.type === 'HOLD') {
-    if (wallet.balanceBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
-    wallet.balanceBerries -= input.amountBerries;
-    wallet.holdBerries += input.amountBerries;
+    if (compareBerries(wallet.balanceBerries, amountBerries) < 0) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
+    wallet.balanceBerries = subtractBerries(wallet.balanceBerries, amountBerries);
+    wallet.holdBerries = addBerries(wallet.holdBerries, amountBerries);
     checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
     checkSafe(wallet.holdBerries, 'wallet.holdBerries');
     return;
   }
 
   if (input.type === 'DEBIT') {
-    if (wallet.balanceBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
-    wallet.balanceBerries -= input.amountBerries;
+    if (compareBerries(wallet.balanceBerries, amountBerries) < 0) throw createError({ statusCode: 422, statusMessage: 'Insufficient balance' });
+    wallet.balanceBerries = subtractBerries(wallet.balanceBerries, amountBerries);
     checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
     return;
   }
 
   if (input.type === 'RELEASE') {
-    if (wallet.holdBerries < input.amountBerries) throw createError({ statusCode: 422, statusMessage: 'Insufficient hold balance' });
-    wallet.holdBerries -= input.amountBerries;
-    wallet.balanceBerries += input.amountBerries;
+    if (compareBerries(wallet.holdBerries, amountBerries) < 0) throw createError({ statusCode: 422, statusMessage: 'Insufficient hold balance' });
+    wallet.holdBerries = subtractBerries(wallet.holdBerries, amountBerries);
+    wallet.balanceBerries = addBerries(wallet.balanceBerries, amountBerries);
     checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
     checkSafe(wallet.holdBerries, 'wallet.holdBerries');
     return;
   }
 
   const isCredit = input.type === 'CREDIT' || input.type === 'REFUND';
-  wallet.balanceBerries += isCredit ? input.amountBerries : -input.amountBerries;
+  wallet.balanceBerries = isCredit
+    ? addBerries(wallet.balanceBerries, amountBerries)
+    : subtractBerries(wallet.balanceBerries, amountBerries);
   checkSafe(wallet.balanceBerries, 'wallet.balanceBerries');
 }
 
@@ -247,25 +281,33 @@ async function createWalletEntryTx(
   userId: string,
   input: PushWalletEntryInput,
 ): Promise<WalletEntry> {
-  const [lockedWallet] = await tx.$queryRaw<Array<{ id: string; balanceBerries: number; holdBerries: number }>>(
+  const [lockedWallet] = await tx.$queryRaw<Array<{
+    id: string;
+    balanceBerries: Prisma.Decimal | number | string;
+    holdBerries: Prisma.Decimal | number | string;
+  }>>(
     Prisma.sql`SELECT "id", "balanceBerries", "holdBerries" FROM "Wallet" WHERE "userId" = ${userId} FOR UPDATE`,
   );
   const wallet = requireWallet(lockedWallet ?? null, userId);
+  const normalizedInput = {
+    ...input,
+    amountBerries: readBerryValue(input.amountBerries, 'PushWalletEntryInput.amountBerries'),
+  };
 
   const next = {
-    balanceBerries: wallet.balanceBerries,
-    holdBerries: wallet.holdBerries,
+    balanceBerries: readBerryValue(wallet.balanceBerries, 'Wallet.balanceBerries'),
+    holdBerries: readBerryValue(wallet.holdBerries, 'Wallet.holdBerries'),
   };
-  applyWalletBalance(next, input);
+  applyWalletBalance(next, normalizedInput);
 
   // Final safety checks before persisting
-  if (!Number.isInteger(next.balanceBerries) || !Number.isFinite(next.balanceBerries)) {
+  if (!isValidBerriesAmount(next.balanceBerries) || !Number.isFinite(next.balanceBerries)) {
     throw createError({ statusCode: 500, statusMessage: 'Internal: invalid balance computed' });
   }
   if (next.balanceBerries < 0) {
     throw createError({ statusCode: 422, statusMessage: 'Operation would result in negative balance' });
   }
-  if (!Number.isInteger(next.holdBerries) || !Number.isFinite(next.holdBerries)) {
+  if (!isValidBerriesAmount(next.holdBerries) || !Number.isFinite(next.holdBerries)) {
     throw createError({ statusCode: 500, statusMessage: 'Internal: invalid hold balance computed' });
   }
   if (next.holdBerries < 0) {
@@ -285,7 +327,7 @@ async function createWalletEntryTx(
       walletId: wallet.id,
       type: input.type as WalletEntryType,
       reason: parseWalletEntryReason(input.reason),
-      amountBerries: input.amountBerries,
+      amountBerries: normalizedInput.amountBerries,
       balanceAfter: next.balanceBerries,
       holdAfter: next.holdBerries,
       externalRef: input.externalRef,
@@ -304,6 +346,7 @@ async function createWalletEntryTx(
 export const prismaRepository: PersistenceRepository = {
   createUser: (input: CreateUserInput) => {
     const prisma = getPrismaClient();
+    const startBonus = normalizeBerries(input.startBonus);
     const user = prisma.user.create({
       data: {
         email: input.email,
@@ -314,16 +357,16 @@ export const prismaRepository: PersistenceRepository = {
         },
         wallet: {
           create: {
-            balanceBerries: input.startBonus,
+            balanceBerries: startBonus,
             holdBerries: 0,
             entries:
-              input.startBonus > 0
+              startBonus > 0
                 ? {
                     create: {
                       type: WalletEntryType.CREDIT,
                       reason: 'REGISTRATION_BONUS',
-                      amountBerries: input.startBonus,
-                      balanceAfter: input.startBonus,
+                      amountBerries: startBonus,
+                      balanceAfter: startBonus,
                       holdAfter: 0,
                       externalRef: 'registration',
                     },
@@ -456,7 +499,7 @@ export const prismaRepository: PersistenceRepository = {
 
   createTopup: (input: CreateTopupInput) => {
     const prisma = getPrismaClient();
-    const berriesCredited = Math.floor((input.amountMoneyMinor / 100) * input.rate);
+    const berriesCredited = convertMoneyMinorToBerries(input.amountMoneyMinor, input.rate);
 
     return prisma.walletTopup
       .create({
@@ -504,7 +547,7 @@ export const prismaRepository: PersistenceRepository = {
       await createWalletEntryTx(tx, topup.userId, {
         type: 'CREDIT',
         reason: 'TOPUP',
-        amountBerries: topup.berriesCredited,
+        amountBerries: readBerryValue(topup.berriesCredited, 'WalletTopup.berriesCredited'),
         externalRef: topup.id,
         metadata: {
           amountMoneyMinor: topup.amountMoneyMinor,
@@ -762,7 +805,7 @@ export const prismaRepository: PersistenceRepository = {
         }
 
         const payload = (gift.payload ?? {}) as { discountBerries?: unknown };
-        const discountBerries = Number(payload.discountBerries ?? 0);
+        const discountBerries = coerceNumericValue(payload.discountBerries ?? 0);
         const active =
           gift.status === GiftCodeStatus.ACTIVE
           && isDateActive(gift.startsAt, gift.expiresAt)
@@ -771,7 +814,7 @@ export const prismaRepository: PersistenceRepository = {
         return {
           code: gift.code,
           issuerId: gift.issuerId,
-          discountBerries: Number.isFinite(discountBerries) ? Math.max(0, Math.floor(discountBerries)) : 0,
+          discountBerries: Number.isFinite(discountBerries) ? Math.max(0, normalizeBerries(discountBerries)) : 0,
           maxUses: gift.maxUses,
           usesCount: gift.usesCount,
           active,
@@ -906,9 +949,9 @@ export const prismaRepository: PersistenceRepository = {
           type: (input.type ?? 'MANUAL') as SpinType,
           status: SpinStatus.COMMITTED,
           oddsN: input.oddsN,
-          priceBerries: input.finalPriceBerries,
-          discountBerries: input.discountBerries ?? 0,
-          commissionBerries: input.commissionBerries ?? 0,
+          priceBerries: normalizeBerries(input.finalPriceBerries),
+          discountBerries: normalizeBerries(input.discountBerries ?? 0),
+          commissionBerries: normalizeBerries(input.commissionBerries ?? 0),
           promoCodeId: promoCode?.id,
           giftCodeId: giftCode?.id,
           groupDrawId: input.groupDrawId,
@@ -984,9 +1027,9 @@ export const prismaRepository: PersistenceRepository = {
         groupDrawId: input.groupDrawId,
         status: 'COMMITTED',
         oddsN: input.oddsN,
-        finalPriceBerries: input.finalPriceBerries,
-        discountBerries: input.discountBerries ?? 0,
-        commissionBerries: input.commissionBerries ?? 0,
+        finalPriceBerries: normalizeBerries(input.finalPriceBerries),
+        discountBerries: normalizeBerries(input.discountBerries ?? 0),
+        commissionBerries: normalizeBerries(input.commissionBerries ?? 0),
         appliedPromoCode: input.appliedPromoCode ?? null,
         appliedGiftCode: input.appliedGiftCode ?? null,
         winningItem: {
@@ -1033,9 +1076,9 @@ export const prismaRepository: PersistenceRepository = {
           groupDrawId: row.groupDrawId ?? undefined,
           status: row.status as 'COMMITTED',
           oddsN: row.oddsN,
-          finalPriceBerries: row.priceBerries,
-          discountBerries: row.discountBerries,
-          commissionBerries: row.commissionBerries,
+          finalPriceBerries: readBerryValue(row.priceBerries, 'Spin.priceBerries'),
+          discountBerries: readBerryValue(row.discountBerries, 'Spin.discountBerries'),
+          commissionBerries: readBerryValue(row.commissionBerries, 'Spin.commissionBerries'),
           appliedPromoCode: row.promoCode?.code ?? null,
           appliedGiftCode: row.giftCode?.code ?? null,
           winningItem: {
@@ -1082,9 +1125,9 @@ export const prismaRepository: PersistenceRepository = {
       groupDrawId: row.groupDrawId ?? undefined,
       status: row.status as 'COMMITTED',
       oddsN: row.oddsN,
-      finalPriceBerries: row.priceBerries,
-      discountBerries: row.discountBerries,
-      commissionBerries: row.commissionBerries,
+      finalPriceBerries: readBerryValue(row.priceBerries, 'Spin.priceBerries'),
+      discountBerries: readBerryValue(row.discountBerries, 'Spin.discountBerries'),
+      commissionBerries: readBerryValue(row.commissionBerries, 'Spin.commissionBerries'),
       appliedPromoCode: row.promoCode?.code ?? null,
       appliedGiftCode: row.giftCode?.code ?? null,
       winningItem: {

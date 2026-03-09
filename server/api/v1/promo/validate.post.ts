@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { requireBuyerRole } from '~~/server/lib/m1-auth';
+import { normalizeBerries } from '~~/server/lib/berries';
 import { validatePromoCode } from '~~/server/lib/m1-discounts';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import { trackAbEvent } from '~~/server/lib/ab/tracking';
@@ -12,14 +13,14 @@ export default defineEventHandler(async (event) => {
     event,
     z.object({
       code: promoCodeSchema,
-      baseBerries: z.number().int().min(0).max(1_000_000_000),
+      baseBerries: z.number().min(0).max(1_000_000_000),
     }),
   );
 
   const validated = await validatePromoCode({
     repository,
     code: body.code,
-    baseBerries: body.baseBerries,
+    baseBerries: normalizeBerries(body.baseBerries),
   });
 
   await trackAbEvent(event, {
@@ -28,7 +29,7 @@ export default defineEventHandler(async (event) => {
     props: {
       code: validated.code,
       discountBerries: validated.discountBerries,
-      baseBerries: body.baseBerries,
+      baseBerries: normalizeBerries(body.baseBerries),
     },
   });
 

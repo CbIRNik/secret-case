@@ -19,6 +19,7 @@ import {
   mapTopupApiError,
   type SpinUserErrorKey,
 } from "~~/core/errors/user-facing"
+import { NOTIFICATIONS_DROPDOWN_PAGE_SIZE } from "~~/shared/config/notifications"
 
 const makeIdempotencyKey = (prefix: string) =>
   `${prefix}_${Date.now()}_${Math.floor(Math.random() * 100_000)}`
@@ -26,11 +27,13 @@ const resolveApiFetcher = () =>
   import.meta.server ? (useRequestFetch() as typeof $fetch) : $fetch
 
 async function refreshNotificationsAfterAction() {
-  try {
-    await useNotificationsStore().refresh({ unreadOnly: true, page: 1, pageSize: 20, updateItems: false })
-  } catch {
-    // Ignore notification refresh failures: primary action already succeeded.
-  }
+  await useNotificationsStore().refresh({
+    unreadOnly: true,
+    page: 1,
+    pageSize: NOTIFICATIONS_DROPDOWN_PAGE_SIZE,
+    updateItems: false,
+    throwOnError: true,
+  })
 }
 
 export const useSessionStore = defineStore("session", () => {
@@ -89,10 +92,10 @@ export const useSessionStore = defineStore("session", () => {
     )
     wallet.value = response.wallet
     topupProvider.value = response.topup.provider ?? topupProvider.value
-    topupState.value = "done"
-    topupError.value = null
     lastLoadedAt.value = Date.now()
     await refreshNotificationsAfterAction()
+    topupState.value = "done"
+    topupError.value = null
     return response
   }
 
@@ -147,8 +150,9 @@ export const useSessionStore = defineStore("session", () => {
       }
 
       if (paymentStatus === "succeeded") {
+        topupState.value = "confirming"
+        await Promise.all([refreshMe(true), refreshNotificationsAfterAction()])
         topupState.value = "done"
-        await Promise.allSettled([refreshMe(true), refreshNotificationsAfterAction()])
         return { action: "completed" as const, topupId, provider }
       }
 
@@ -197,8 +201,9 @@ export const useSessionStore = defineStore("session", () => {
     }
 
     if (paymentStatus === "succeeded") {
+      topupState.value = "confirming"
+      await Promise.all([refreshMe(true), refreshNotificationsAfterAction()])
       topupState.value = "done"
-      await Promise.allSettled([refreshMe(true), refreshNotificationsAfterAction()])
       return true
     }
 
@@ -491,7 +496,9 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   const spinSessionHistory = ref<SpinSessionWin[]>([])
   const loading = ref(false)
   const compositionSyncInFlight = ref(false)
+  const sessionStateHydrated = ref(!import.meta.client)
   let compositionMutationSeq = 0
+  let quoteRequestSeq = 0
   const rollbackSnapshots = ref<Record<string, {
     selectedItems: SpinSelectedItem[]
     excludedIds: string[]
@@ -499,6 +506,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   }>>({})
   function restoreSessionState() {
     const restoredState = readSpinComposerSessionState()
+    sessionStateHydrated.value = true
     if (!restoredState) {
       return
     }
@@ -519,7 +527,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
   }
 
   function persistSessionState() {
-    if (!import.meta.client) {
+    if (!import.meta.client || !sessionStateHydrated.value) {
       return
     }
 
@@ -630,16 +638,31 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     debouncedAutoQuote.cancel?.()
 
     if (activeIds.value.length === 0) {
+      quoteRequestSeq += 1
       quote.value = null
       quoteLoading.value = false
       return
     }
 
-    quoteLoading.value = true
-    quote.value = await api.spins.quote({
-      productIds: activeIds.value,
+    const requestSeq = ++quoteRequestSeq
+    const payload = {
+      productIds: [...activeIds.value],
       code: code.value || undefined,
-    })
+    }
+
+    quoteLoading.value = true
+
+    try {
+      const nextQuote = await api.spins.quote(payload)
+      if (requestSeq !== quoteRequestSeq) {
+        return
+      }
+      quote.value = nextQuote
+    } finally {
+      if (requestSeq === quoteRequestSeq) {
+        quoteLoading.value = false
+      }
+    }
   }
 
   async function runOptimisticCompositionMutation(
@@ -722,6 +745,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     debouncedAutoQuote.cancel?.()
 
     if (activeIds.value.length === 0) {
+      quoteRequestSeq += 1
       quote.value = null
       quoteLoading.value = false
       errorKey.value = null
@@ -729,17 +753,29 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     }
 
     errorKey.value = null
+    const requestSeq = ++quoteRequestSeq
+    const payload = {
+      productIds: [...activeIds.value],
+      code: code.value || undefined,
+    }
+
     quoteLoading.value = true
 
     try {
-      quote.value = await api.spins.quote({
-        productIds: activeIds.value,
-        code: code.value || undefined,
-      })
+      const nextQuote = await api.spins.quote(payload)
+      if (requestSeq !== quoteRequestSeq) {
+        return
+      }
+      quote.value = nextQuote
     } catch (error: unknown) {
+      if (requestSeq !== quoteRequestSeq) {
+        return
+      }
       errorKey.value = mapSpinApiError(error)
     } finally {
-      quoteLoading.value = false
+      if (requestSeq === quoteRequestSeq) {
+        quoteLoading.value = false
+      }
     }
   }
 
@@ -805,6 +841,7 @@ export const useSpinComposerStore = defineStore("spinComposer", () => {
     quote.value = null
 
     if (!hasAutoQuoteInputs.value) {
+      quoteRequestSeq += 1
       quoteLoading.value = false
       debouncedAutoQuote.cancel?.()
       return
@@ -1134,6 +1171,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     pageSize?: number
     limit?: number
     updateItems?: boolean
+    throwOnError?: boolean
   }) {
     const updateItems = options?.updateItems ?? true
     const page = options?.page ?? 1
@@ -1153,7 +1191,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
 
       unreadCount.value = response.unreadCount
       if (options?.unreadOnly) {
-        unreadPreviewItems.value = response.items.filter((item) => !item.read)
+        unreadPreviewItems.value = response.items
       }
       if (updateItems) {
         if (requestToken !== lastItemsRefreshToken.value) {
@@ -1168,6 +1206,9 @@ export const useNotificationsStore = defineStore("notifications", () => {
         return
       }
       errorText.value = (error as Error).message
+      if (options?.throwOnError) {
+        throw error
+      }
     } finally {
       if (updateItems && requestToken === lastItemsRefreshToken.value) {
         loading.value = false

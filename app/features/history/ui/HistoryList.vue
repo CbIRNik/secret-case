@@ -14,6 +14,7 @@ defineProps<{
   }>;
 }>();
 const { t, locale } = useI18n();
+const { formatBerries } = usePriceDisplay();
 
 const statusConfig: Record<string, { icon: typeof CheckCircle2; class: string; label: string }> = {
   COMMITTED: { icon: CheckCircle2, class: 'text-success', label: 'history.status.completed' },
@@ -83,7 +84,7 @@ function formatDate(dateString?: string) {
                 <div class="flex items-center gap-1.5">
                   <Cherry class="size-4 text-primary" />
                   <span :data-testid="`history-spin-row-${index}-price`" class="font-medium tabular-nums">
-                    {{ row.finalPriceBerries }}
+                    {{ formatBerries(row.finalPriceBerries, 2, 0) }}
                   </span>
                   <span class="text-muted-foreground">{{ t('history.berries') }}</span>
                 </div>

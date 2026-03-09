@@ -14,6 +14,7 @@ const sessionStore = core.stores.session();
 const spinStore = core.stores.spinComposer();
 const abStore = core.stores.abFlags();
 const { t } = useI18n();
+const { formatBerries } = usePriceDisplay();
 const spinErrorText = computed(() => (spinStore.errorKey ? t(spinStore.errorKey) : null));
 const showSpinErrorAlert = computed(() =>
   spinStore.errorKey !== 'spin.errors.invalidPromo'
@@ -22,6 +23,9 @@ const showSpinErrorAlert = computed(() =>
 );
 
 const selectionProgress = computed(() => Math.min(100, Math.round((spinStore.selectedCount / 20) * 100)));
+const walletBalanceLabel = computed(() =>
+  sessionStore.wallet ? formatBerries(sessionStore.wallet.balanceBerries, 2, 0) : '',
+);
 const progressColorClass = computed(() => {
   if (spinStore.selectedCount >= 20) return 'bg-destructive';
   if (spinStore.selectedCount >= 15) return 'bg-warning';
@@ -70,7 +74,7 @@ onMounted(() => {
           class="wallet-balance group"
         >
           <Cherry class="size-4 transition-transform group-hover:scale-110" />
-          <span class="tabular-nums">{{ sessionStore.wallet.balanceBerries.toLocaleString() }}</span>
+          <span class="tabular-nums">{{ walletBalanceLabel }}</span>
         </NuxtLink>
       </div>
     </div>

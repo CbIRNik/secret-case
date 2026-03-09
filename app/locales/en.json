@@ -255,6 +255,15 @@
     "invalidCodeToast": "Invalid code",
     "offlineTitle": "You are offline",
     "offlineDescription": "Reconnect to request quote and execute spins.",
+    "tips": {
+      "title": "Tip",
+      "tapToChange": "Tap to change",
+      "equalOdds": "Any item can drop with equal probability: 1 / N.",
+      "moreItems": "The more items in your case, the more diverse your possible outcomes.",
+      "codes": "Activate a promo or gift code before spinning to improve your final price.",
+      "exclude": "You can temporarily exclude items from the draw without removing them from the list.",
+      "quote": "Check the quote before spinning — it reflects the current case composition and discounts."
+    },
     "errors": {
       "insufficientFunds": "Not enough berries in your wallet to complete the spin.",
       "noSelectedItems": "Select at least one active item to continue.",

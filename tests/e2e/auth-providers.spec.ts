@@ -37,6 +37,19 @@ test.describe('Auth providers', () => {
     }
   });
 
+  test('redirect to auth dialog from protected route shows all provider buttons in mock mode', async ({
+    page,
+  }) => {
+    await page.goto('/spin/compose');
+    await page.waitForURL('**/?auth=register**');
+
+    for (const providerId of providerIds) {
+      await expect(page.locator(`[data-testid="auth-login-${providerId}"]`)).toBeVisible();
+    }
+
+    await expect(page.getByTestId('auth-login-seller')).toBeVisible();
+  });
+
   for (const providerId of providerIds) {
     test(`mock-login supports ${providerId} provider`, async ({ request }) => {
       await expectMockLoginRedirect(request, providerId);

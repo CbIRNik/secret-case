@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeBerries } from '~~/server/lib/berries';
 import { createGiftCode } from '~~/server/lib/m1-discounts';
 import { requireSellerRole } from '~~/server/lib/m1-auth';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
@@ -11,7 +12,7 @@ export default defineEventHandler(async (event) => {
     event,
     z.object({
       maxUses: z.number().int().positive().max(100_000),
-      discountBerries: z.number().int().positive().max(1_000_000_000),
+      discountBerries: z.number().positive().max(1_000_000_000),
       ttlHours: z.number().int().positive().max(24 * 365).optional(),
     }),
   );
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
     repository,
     issuerId: user.id,
     maxUses: body.maxUses,
-    discountBerries: body.discountBerries,
+    discountBerries: normalizeBerries(body.discountBerries),
     ttlHours: body.ttlHours,
   });
 });

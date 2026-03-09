@@ -1,5 +1,6 @@
 import { getQuery, sendRedirect, setCookie } from "h3"
 import { getPersistenceRepository } from "~~/server/lib/persistence"
+import { normalizeBerries } from "~~/server/lib/berries"
 
 const allowedRoles = ["BUYER", "SELLER", "MODERATOR", "ADMIN"] as const
 type AllowedRole = (typeof allowedRoles)[number]
@@ -27,7 +28,7 @@ function normalizeStartBonus(value: unknown): number {
   if (!Number.isFinite(parsed)) {
     return 0
   }
-  return Math.max(0, Math.floor(parsed))
+  return Math.max(0, normalizeBerries(parsed))
 }
 
 export default defineEventHandler(async (event) => {

@@ -9,6 +9,7 @@ import { withIdempotency } from '~~/server/lib/critical/idempotency';
 import { trackAbEvent } from '~~/server/lib/ab/tracking';
 import { incrementTopupsTotal } from '~~/server/lib/observability/metrics';
 import { readValidatedBody } from '~~/server/lib/validation';
+import { commitTopupWithPushNotification } from '~~/server/lib/payments/topup-success';
 
 export default defineEventHandler(async (event) => {
   const repository = getPersistenceRepository(event);
@@ -109,7 +110,9 @@ export default defineEventHandler(async (event) => {
         providerPaymentId: paymentIntent.id,
         status: paymentIntent.status === 'succeeded' ? 'PENDING' : mapPaymentStatusToTopupStatus(paymentIntent.status),
       });
-      const finalTopup = paymentIntent.status === 'succeeded' ? await repository.commitTopup(topup.id) : topupWithPayment;
+      const finalTopup = paymentIntent.status === 'succeeded'
+        ? await commitTopupWithPushNotification(event, repository, topup.id)
+        : topupWithPayment;
 
       await trackAbEvent(event, {
         eventTypeKey: 'wallet_topup',

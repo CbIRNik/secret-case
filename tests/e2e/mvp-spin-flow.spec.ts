@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+test.describe.configure({ mode: "serial" })
+
 async function openComposeWithSelections(page: Page, productSlots: Array<"__first__" | "__second__">) {
   await page.goto("/api/v1/auth/mock-login?provider=google&returnTo=/")
   await page.waitForURL("**/")
@@ -27,7 +29,34 @@ async function openComposeWithSelections(page: Page, productSlots: Array<"__firs
   }, selectedItems)
   await page.reload()
   await page.waitForURL("**/spin/compose")
-  await expect(page.getByTestId("selected-count")).toHaveText(String(selectedItems.length))
+  await expect(page.getByTestId("selected-count")).toHaveText(String(selectedItems.length), { timeout: 15000 })
+}
+
+async function readQuotePrice(page: Page) {
+  const rawText = await page.getByTestId("spin-quote-final-price").innerText()
+  const normalized = rawText
+    .replace(/[^\d,.\-]/g, "")
+    .replace(",", ".")
+
+  return Number.parseFloat(normalized)
+}
+
+async function readCsrfToken(page: Page) {
+  const token = (await page.context().cookies())
+    .find((cookie) => cookie.name === "sb_csrf")
+    ?.value
+
+  expect(token).toBeTruthy()
+  return token as string
+}
+
+async function waitForComposeReady(page: Page) {
+  await expect(page.getByTestId("spin-controls-panel")).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId("selected-count")).toBeVisible({ timeout: 15000 })
+}
+
+function parseLocalizedNumber(value: string | null | undefined) {
+  return Number.parseFloat(String(value ?? "").replace(/[^\d,.\-]/g, "").replace(",", "."))
 }
 
 test.describe("MVP spin flow (TDD)", () => {
@@ -44,67 +73,70 @@ test.describe("MVP spin flow (TDD)", () => {
     await page.waitForURL("**/profile")
 
     await expect(page.getByTestId("profile-wallet-balance")).toBeVisible()
+    await expect(page.getByTestId("topup-amount-input")).toBeVisible()
+    await expect(page.getByTestId("wallet-topup")).toBeVisible()
+  })
 
-    await page.getByRole("spinbutton").fill("1000")
-    await page.getByTestId("wallet-topup").click()
-    await expect(page.getByTestId("wallet-topup-state")).toBeVisible()
+  test("profile and header show fractional wallet balance after topup", async ({ page }) => {
+    await page.goto("/api/v1/auth/mock-login?provider=google&returnTo=/profile")
+    await page.waitForURL("**/profile")
+    const initialBalance = parseLocalizedNumber(await page.getByTestId("profile-wallet-balance-value").textContent())
+
+    const csrfToken = await readCsrfToken(page)
+    const createTopupResponse = await page.request.post("/api/v1/wallet/topups", {
+      headers: {
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": "profile-decimal-wallet-topup",
+        "X-Antifraud-Mock": "allow",
+      },
+      data: {
+        amountMoneyMinor: 1_700,
+        currency: "RUB",
+      },
+    })
+    expect(createTopupResponse.ok()).toBeTruthy()
+    const created = await createTopupResponse.json() as { topup: { id: string } }
+
+    const commitTopupResponse = await page.request.post("/api/v1/payments", {
+      headers: {
+        "X-CSRF-Token": csrfToken,
+      },
+      data: {
+        type: "payment_succeeded",
+        topupId: created.topup.id,
+      },
+    })
+    expect(commitTopupResponse.ok()).toBeTruthy()
+
+    await page.reload()
+
+    const expectedBalance = (initialBalance + 1.7).toFixed(1).replace(".", "[,.]")
+    await expect(page.getByTestId("profile-wallet-balance-value")).toHaveText(new RegExp(expectedBalance))
+    await expect(page.getByTestId("header-wallet-balance-value")).toHaveText(new RegExp(expectedBalance))
   })
 
   test("buyer can compose manual spin case and see quote", async ({ page }) => {
-    await page.goto(
-      "/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose",
-    )
-    await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
-    await page.waitForLoadState("networkidle")
+    await openComposeWithSelections(page, ["__first__", "__second__"])
+    await page.getByTestId("spin-activate-codes-button").click()
 
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 0")
-    await page.getByTestId("product-card-0-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 1")
-    await page.getByTestId("product-card-1-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 2")
-    await page.getByTestId("spin-quote-button").click()
-
-    await expect(page.getByTestId("spin-quote-odds")).toHaveText("Odds: 1/2")
+    await expect(page.getByTestId("spin-quote-odds")).toHaveText("1 / 2")
     await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
   })
 
   test("buyer can apply promo code in quote", async ({ page }) => {
-    await page.goto(
-      "/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose",
-    )
-    await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
-    await page.waitForLoadState("networkidle")
+    await openComposeWithSelections(page, ["__first__", "__second__"])
+    await page.getByTestId("spin-code-input").fill("WELCOME10")
+    await page.getByTestId("spin-activate-codes-button").click()
 
-    await page.getByTestId("product-card-0-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 1")
-    await page.getByTestId("product-card-1-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 2")
-    await page.getByTestId("promo-code-input").fill("WELCOME10")
-    await page.getByTestId("spin-quote-button").click()
-
-    await expect(page.getByTestId("spin-quote-discount")).toContainText(
-      "Discount:",
-    )
+    await expect(page.getByTestId("spin-quote-discount")).toBeVisible()
     await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
   })
 
   test("buyer can spin and receive deterministic server result", async ({
     page,
   }) => {
-    await page.goto(
-      "/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose",
-    )
-    await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
-    await page.waitForLoadState("networkidle")
-
-    await page.getByTestId("product-card-0-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 1")
-    await page.getByTestId("product-card-1-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 2")
-    await page.getByTestId("spin-quote-button").click()
+    await openComposeWithSelections(page, ["__first__", "__second__"])
+    await page.getByTestId("spin-activate-codes-button").click()
     await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
 
     await page.getByTestId("spin-submit-button").click()
@@ -128,20 +160,9 @@ test.describe("MVP spin flow (TDD)", () => {
     expect(createGiftResponse.ok()).toBeTruthy()
     const createdGift = (await createGiftResponse.json()) as { code: string }
 
-    await page.goto(
-      "/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose",
-    )
-    await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
-    await page.waitForLoadState("networkidle")
-
-    await page.getByTestId("product-card-0-add-to-spin").dblclick()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 1")
-    await page.getByTestId("product-card-1-add-to-spin").dblclick()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 2")
-
-    await page.getByTestId("gift-code-input").fill(createdGift.code)
-    await page.getByTestId("spin-quote-button").click()
+    await openComposeWithSelections(page, ["__first__", "__second__"])
+    await page.getByTestId("spin-code-input").fill(createdGift.code)
+    await page.getByTestId("spin-activate-codes-button").click()
     await expect(page.getByTestId("spin-quote-discount")).toBeVisible()
     await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
   })
@@ -149,17 +170,8 @@ test.describe("MVP spin flow (TDD)", () => {
   test("spin is persisted in history with detailed fields", async ({
     page,
   }) => {
-    await page.goto(
-      "/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose",
-    )
-    await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
-    await page.waitForLoadState("networkidle")
-    await page.getByTestId("product-card-0-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 1")
-    await page.getByTestId("product-card-1-add-to-spin").click()
-    await expect(page.getByTestId("selected-count")).toHaveText("Selected: 2")
-    await page.getByTestId("spin-quote-button").click()
+    await openComposeWithSelections(page, ["__first__", "__second__"])
+    await page.getByTestId("spin-activate-codes-button").click()
     await expect(page.getByTestId("spin-quote-final-price")).toBeVisible()
     await page.getByTestId("spin-submit-button").click()
 
@@ -176,7 +188,7 @@ test.describe("MVP spin flow (TDD)", () => {
   test("history detail paginates composition items", async ({ page }) => {
     await page.goto("/api/v1/auth/mock-login?provider=google&returnTo=/spin/compose")
     await page.waitForURL("**/spin/compose")
-    await expect(page.getByTestId("selected-count")).toBeVisible()
+    await waitForComposeReady(page)
 
     const csrfToken = (await page.context().cookies())
       .find((cookie) => cookie.name === "sb_csrf")
@@ -256,16 +268,29 @@ test.describe("MVP spin flow (TDD)", () => {
     await openComposeWithSelections(page, ["__first__", "__first__", "__second__"])
 
     await expect(page.getByTestId("spin-quote-odds")).toHaveText("1 / 3")
+    await expect(page.getByTestId("spin-quote-final-price")).toContainText(/[,.]/)
+    await expect
+      .poll(async () => readQuotePrice(page))
+      .toBeCloseTo(15.57, 2)
 
     await page.getByTestId("selected-product-0-toggle-exclusion").click()
     await expect(page.getByTestId("spin-quote-odds")).toHaveText("1 / 2")
+    await expect
+      .poll(async () => readQuotePrice(page))
+      .toBeCloseTo(15.6, 2)
 
     await page.getByTestId("selected-product-0-toggle-exclusion").click()
     await expect(page.getByTestId("spin-quote-odds")).toHaveText("1 / 3")
+    await expect
+      .poll(async () => readQuotePrice(page))
+      .toBeCloseTo(15.57, 2)
 
     await page.getByTestId("selected-product-0-remove").click()
     await expect(page.getByTestId("selected-count")).toHaveText("2")
     await expect(page.getByTestId("spin-quote-odds")).toHaveText("1 / 2")
+    await expect
+      .poll(async () => readQuotePrice(page))
+      .toBeCloseTo(15.6, 2)
   })
 
   test("invalid activation code shows friendly toast and no inline raw error", async ({ page }) => {
@@ -292,7 +317,7 @@ test.describe("MVP spin flow (TDD)", () => {
     await expect(page.getByText(/Invalid code|Код неверен/i)).toBeVisible()
     await expect(page.getByText(/Request failed|Запрос не выполнен/i)).toHaveCount(0)
     await expect(page.getByRole("button", { name: /Retry quote|Повторить расчёт/i })).toHaveCount(0)
-    await expect(page.getByTestId("spin-code-input")).toHaveValue("INVALID-CODE-123")
+    await expect(page.getByTestId("spin-code-input")).toHaveValue("")
     await page.unroute("**/api/v1/spins/quote")
   })
 })

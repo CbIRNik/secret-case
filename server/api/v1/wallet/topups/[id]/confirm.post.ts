@@ -3,7 +3,7 @@ import { requireBuyerRole } from '~~/server/lib/m1-auth';
 import { getPaymentProvider, mapPaymentStatusToTopupStatus } from '~~/server/lib/payments';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import { withIdempotency } from '~~/server/lib/critical/idempotency';
-import { notifyWalletTopupConfirmed } from '~~/server/lib/notifications';
+import { commitTopupWithPushNotification } from '~~/server/lib/payments/topup-success';
 import { requireRouterParam } from '~~/server/lib/validation';
 
 export default defineEventHandler(async (event) => {
@@ -49,15 +49,8 @@ export default defineEventHandler(async (event) => {
         }
       }
 
-      const committed = await repository.commitTopup(topupId);
+      const committed = await commitTopupWithPushNotification(event, repository, topupId);
       const wallet = await repository.getWallet(user.id);
-      await notifyWalletTopupConfirmed(event, {
-        userId: user.id,
-        topupId: committed.id,
-        berriesCredited: committed.berriesCredited,
-        amountMoneyMinor: committed.amountMoneyMinor,
-        currency: committed.currency,
-      });
 
       return {
         topup: committed,

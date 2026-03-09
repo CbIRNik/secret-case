@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { evaluateDiscount } from '../../server/lib/m1-discounts';
 
 describe('m1-discounts', () => {
-  it('normalizes codes and applies promo + gift discounts', async () => {
+  it('normalizes codes and applies promo + gift discounts with 2-decimal precision', async () => {
     const repository: any = {
       findPromoByCode: async (code: string) => code === 'PROMO10'
         ? { code, type: 'PERCENT', value: 10, active: true }
         : null,
       findGiftByCode: async (code: string) => code === 'GIFT100'
-        ? { code, discountBerries: 100, active: true, expiresAt: null, maxUses: 0, usesCount: 0 }
+        ? { code, discountBerries: 1.25, active: true, expiresAt: null, maxUses: 0, usesCount: 0 }
         : null,
       hasGiftRedemption: async () => false,
     };
@@ -16,13 +16,13 @@ describe('m1-discounts', () => {
     const result = await evaluateDiscount({
       repository,
       userId: 'user-1',
-      baseBerries: 500,
+      baseBerries: 15.57,
       promoCode: ' promo10 ',
       giftCode: 'gift100',
     });
 
-    expect(result.discountBerries).toBe(150);
-    expect(result.finalBerries).toBe(350);
+    expect(result.discountBerries).toBeCloseTo(2.8, 2);
+    expect(result.finalBerries).toBeCloseTo(12.77, 2);
     expect(result.appliedPromoCode).toBe('PROMO10');
     expect(result.appliedGiftCode).toBe('GIFT100');
   });

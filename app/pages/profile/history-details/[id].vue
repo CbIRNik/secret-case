@@ -20,7 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const core = useCore();
-const { formatDualPriceMinor } = usePriceDisplay();
+const { formatBerries: formatDisplayBerries, formatDualPriceMinor } = usePriceDisplay();
 const spinId = computed(() => String(route.params.id ?? ''));
 
 const { data, pending, error, refresh } = await useAsyncData(
@@ -55,7 +55,7 @@ function formatDate(dateString?: string | null) {
 }
 
 function formatBerries(value: number) {
-  return `${new Intl.NumberFormat(locale.value).format(value)} ${t('history.berries')}`;
+  return `${formatDisplayBerries(value, 2, 0)} ${t('history.berries')}`;
 }
 
 watch(composition, () => {

@@ -1,6 +1,7 @@
 import { getPrismaClient } from '~~/server/lib/persistence/prisma-client';
 import { getAdminDashboardFallback } from '~~/server/lib/admin/store';
 import { requireAdminRole } from '~~/server/lib/m1-auth';
+import { addBerries, coerceNumericValue, normalizeBerries } from '~~/server/lib/berries';
 
 function dateKey(value: Date) {
   return value.toISOString().slice(0, 10);
@@ -73,7 +74,7 @@ export default defineEventHandler(async (event) => {
     }
 
     entry.spins += 1;
-    entry.revenueBerries += spin.commissionBerries;
+    entry.revenueBerries = addBerries(entry.revenueBerries, normalizeBerries(coerceNumericValue(spin.commissionBerries)));
   }
 
   return {
@@ -81,9 +82,15 @@ export default defineEventHandler(async (event) => {
     activeUsers,
     blockedUsers,
     spinsToday,
-    revenueTodayBerries: revenueToday._sum.commissionBerries ?? 0,
-    walletBalanceBerries: walletTotals._sum.balanceBerries ?? 0,
-    walletHoldBerries: walletTotals._sum.holdBerries ?? 0,
+    revenueTodayBerries: revenueToday._sum.commissionBerries != null
+      ? normalizeBerries(coerceNumericValue(revenueToday._sum.commissionBerries))
+      : 0,
+    walletBalanceBerries: walletTotals._sum.balanceBerries != null
+      ? normalizeBerries(coerceNumericValue(walletTotals._sum.balanceBerries))
+      : 0,
+    walletHoldBerries: walletTotals._sum.holdBerries != null
+      ? normalizeBerries(coerceNumericValue(walletTotals._sum.holdBerries))
+      : 0,
     last7Days: Array.from(dayMap.values()),
   };
 });

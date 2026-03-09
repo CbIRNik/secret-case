@@ -1,4 +1,5 @@
 import { createError } from 'h3';
+import { addBerries, floorBerries, maxBerries, minBerries, normalizeBerries, subtractBerries } from './berries';
 import type { PersistenceRepository } from './persistence/contract';
 
 export type PromoType = 'PERCENT' | 'FIXED_BERRIES';
@@ -13,17 +14,17 @@ function computePromoDiscount(baseBerries: number, promo?: { type: PromoType; va
   }
 
   if (promo.type === 'PERCENT') {
-    return Math.floor((baseBerries * promo.value) / 100);
+    return floorBerries((baseBerries * promo.value) / 100);
   }
 
-  return promo.value;
+  return normalizeBerries(promo.value);
 }
 
 function computeGiftDiscount(gift: { discountBerries: number; active: boolean } | undefined) {
   if (!gift || !gift.active) {
     return 0;
   }
-  return gift.discountBerries;
+  return normalizeBerries(gift.discountBerries);
 }
 
 function assertGiftUsable(
@@ -74,11 +75,11 @@ export async function evaluateDiscount(params: {
 
   const promoDiscount = computePromoDiscount(params.baseBerries, promo ?? undefined);
   const giftDiscount = computeGiftDiscount(gift ?? undefined);
-  const discountBerries = Math.min(params.baseBerries, promoDiscount + giftDiscount);
+  const discountBerries = minBerries(params.baseBerries, addBerries(promoDiscount, giftDiscount));
 
   return {
     discountBerries,
-    finalBerries: params.baseBerries - discountBerries,
+    finalBerries: subtractBerries(params.baseBerries, discountBerries),
     appliedPromoCode: promo?.code ?? null,
     appliedGiftCode: gift?.code ?? null,
   };
@@ -126,7 +127,7 @@ export async function validatePromoCode(params: {
     code: promo.code,
     type: promo.type,
     discountBerries,
-    finalBerries: Math.max(0, params.baseBerries - discountBerries),
+    finalBerries: maxBerries(0, subtractBerries(params.baseBerries, discountBerries)),
   };
 }
 

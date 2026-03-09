@@ -3,6 +3,7 @@ import type { H3Event } from 'h3';
 import { createError, getRequestHeader, readBody } from 'h3';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import type { CreatePaymentParams, PaymentIntentStatus, PaymentProvider } from './contract';
+import { commitTopupWithPushNotification } from './topup-success';
 
 interface YooKassaPaymentResponse {
   id: string;
@@ -128,7 +129,7 @@ export function createYookassaPaymentProvider(event: H3Event): PaymentProvider {
         status: status === 'succeeded' ? 'PENDING' : status === 'canceled' ? 'CANCELED' : 'PENDING',
       });
       if (status === 'succeeded') {
-        const topup = await repository.commitTopup(topupId);
+        const topup = await commitTopupWithPushNotification(webhookEvent, repository, topupId);
         return { handled: true, topupId, status: topup.status };
       }
 

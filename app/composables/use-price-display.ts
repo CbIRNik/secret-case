@@ -2,7 +2,7 @@ export function usePriceDisplay() {
   const runtimeConfig = useRuntimeConfig()
   const { locale, t } = useI18n()
 
-  const berriesPerRuble = computed(() => {
+  const rublesPerBerry = computed(() => {
     const parsedRate = Number(runtimeConfig.public.walletBerriesRate)
     return Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 10
   })
@@ -15,13 +15,18 @@ export function usePriceDisplay() {
   }
 
   function berriesFromMinor(value: number) {
-    return value / 100 / berriesPerRuble.value
+    return value / 100 / rublesPerBerry.value
+  }
+
+  function formatBerries(value: number, maximumFractionDigits = 2, minimumFractionDigits = 0) {
+    return new Intl.NumberFormat(locale.value, {
+      minimumFractionDigits,
+      maximumFractionDigits,
+    }).format(value)
   }
 
   function formatBerriesFromMinor(value: number, maximumFractionDigits = 2) {
-    return `${new Intl.NumberFormat(locale.value, {
-      maximumFractionDigits,
-    }).format(berriesFromMinor(value))} ${t('common.currencyBerries')}`
+    return `${formatBerries(berriesFromMinor(value), maximumFractionDigits)} ${t('common.currencyBerries')}`
   }
 
   function formatDualPriceMinor(value: number) {
@@ -29,8 +34,9 @@ export function usePriceDisplay() {
   }
 
   return {
-    berriesPerRuble,
+    rublesPerBerry,
     berriesFromMinor,
+    formatBerries,
     formatRubFromMinor,
     formatBerriesFromMinor,
     formatDualPriceMinor,

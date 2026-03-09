@@ -1,26 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button } from '~/components/ui/button';
+import {
+  createAuthProvidersFallback,
+  type AuthProviderId,
+  type AuthProvidersResponse,
+} from '~/features/session/model/auth-providers';
 
 const props = defineProps<{
   authError: string | null;
   returnTo?: string;
 }>();
 
-type AuthProviderId = 'google' | 'github' | 'yandex' | 'telegram';
-type AuthProvidersResponse = {
-  mode: 'mock' | 'better-auth' | string;
-  providers: Array<{ id: AuthProviderId; enabled: boolean }>;
-};
+const runtimeConfig = useRuntimeConfig();
+const authProvidersFallback = createAuthProvidersFallback(
+  runtimeConfig.public.authProvider,
+);
 
 const { data: authProviders } = useFetch<AuthProvidersResponse>('/api/v1/auth/providers', {
-  default: () => ({
-    mode: 'mock',
-    providers: [],
-  }),
+  default: () => authProvidersFallback,
 });
 
-const authMode = computed(() => authProviders.value?.mode ?? 'mock');
+const authMode = computed(() => authProviders.value?.mode ?? authProvidersFallback.mode);
 const enabledProviderIds = computed(() => {
   const providers = authProviders.value?.providers ?? [];
   return new Set(providers.filter((provider) => provider.enabled).map((provider) => provider.id));

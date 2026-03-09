@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
     const baseQuote = quoteSpin({
       productIds: body.productIds,
       excludedProductIds: body.excludedProductIds ?? [],
-      berriesPerRuble: Number(config.mvp.walletBerriesRate),
+      rublesPerBerry: Number(config.mvp.walletBerriesRate),
       commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
     });
 
@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
     return quoteSpin({
       productIds: body.productIds,
       excludedProductIds: body.excludedProductIds ?? [],
-      berriesPerRuble: Number(config.mvp.walletBerriesRate),
+      rublesPerBerry: Number(config.mvp.walletBerriesRate),
       commissionBerries: Number(config.mvp.spinCaseCommissionBerries),
       discountBerries: discount.discountBerries,
       appliedPromoCode: discount.appliedPromoCode,

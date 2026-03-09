@@ -134,6 +134,8 @@ export interface UploadedImageDto extends UploadedImageVariantDto {
 export interface SpinQuoteResponse {
   items: ProductDto[];
   oddsN: number;
+  avgPriceMinor: number;
+  commissionBerries: number;
   discountBerries: number;
   appliedPromoCode: string | null;
   appliedGiftCode: string | null;

@@ -2,6 +2,7 @@ import type { H3Event } from 'h3';
 import { readBody } from 'h3';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import type { CreatePaymentParams, PaymentProvider } from './contract';
+import { commitTopupWithPushNotification } from './topup-success';
 
 function getMockPaymentId(topupId: string) {
   return `mock_pi_${topupId}`;
@@ -43,7 +44,7 @@ export function createMockPaymentProvider(_event: H3Event): PaymentProvider {
 
       const repository = getPersistenceRepository(event);
       if (body.type === 'payment_succeeded') {
-        const topup = await repository.commitTopup(body.topupId);
+        const topup = await commitTopupWithPushNotification(event, repository, body.topupId);
         return { handled: true, topupId: body.topupId, status: topup.status };
       }
 

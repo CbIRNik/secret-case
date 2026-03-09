@@ -2,6 +2,7 @@ import { setCookie } from 'h3';
 import { z } from 'zod';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
 import type { Role } from '~~/server/lib/m1-types';
+import { normalizeBerries } from '~~/server/lib/berries';
 import { readValidatedBody } from '~~/server/lib/validation';
 
 const allowedRoles: Role[] = ['BUYER', 'SELLER', 'MODERATOR', 'ADMIN'];
@@ -40,7 +41,7 @@ function normalizeStartBonus(value: unknown): number {
   if (!Number.isFinite(parsed)) {
     return 0;
   }
-  return Math.max(0, Math.floor(parsed));
+  return Math.max(0, normalizeBerries(parsed));
 }
 
 export default defineEventHandler(async (event) => {

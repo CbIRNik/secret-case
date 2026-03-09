@@ -10,6 +10,15 @@ import type {
   WalletTopup,
 } from "./m1-types"
 import type { CatalogProduct } from "./m1-catalog"
+import {
+  addBerries,
+  compareBerries,
+  convertMoneyMinorToBerries,
+  isValidBerriesAmount,
+  MAX_BERRIES,
+  normalizeBerries,
+  subtractBerries,
+} from "./berries"
 
 const now = () => new Date().toISOString()
 
@@ -27,7 +36,6 @@ type InMemoryStoreState = {
 
 declare global {
   // Keep memory storage stable across hot-reload cycles.
-  // eslint-disable-next-line no-var
   var __sbMemoryStoreState: InMemoryStoreState | undefined
 }
 
@@ -46,11 +54,9 @@ const state: InMemoryStoreState = globalThis.__sbMemoryStoreState ?? {
 globalThis.__sbMemoryStoreState = state
 
 const nextId = (prefix: string) => `${prefix}_${Date.now()}_${++state.seq}`
-const MAX_BERRIES = 1_000_000_000_000
-
 function assertWalletBounds(balanceBerries: number, holdBerries: number) {
-  if (!Number.isInteger(balanceBerries) || !Number.isInteger(holdBerries)) {
-    throw new Error('Wallet values must be integers')
+  if (!isValidBerriesAmount(balanceBerries) || !isValidBerriesAmount(holdBerries)) {
+    throw new Error('Wallet values must use at most 2 decimal places')
   }
   if (balanceBerries < 0 || holdBerries < 0) {
     throw new Error('Wallet balance cannot be negative')
@@ -66,6 +72,7 @@ export function createUser(params: {
   roles: User["roles"]
   startBonus: number
 }): User {
+  const startBonus = normalizeBerries(params.startBonus)
   const id = nextId("usr")
   const user: User = {
     id,
@@ -80,16 +87,16 @@ export function createUser(params: {
   state.users.set(id, user)
   state.wallets.set(id, {
     userId: id,
-    balanceBerries: params.startBonus,
+    balanceBerries: startBonus,
     holdBerries: 0,
     updatedAt: now(),
   })
 
-  if (params.startBonus > 0) {
+  if (startBonus > 0) {
     pushWalletEntry(id, {
       type: "CREDIT",
       reason: "REGISTRATION_BONUS",
-      amountBerries: params.startBonus,
+      amountBerries: startBonus,
       externalRef: "registration",
     })
   }
@@ -161,9 +168,10 @@ export function pushWalletEntry(
 ): WalletEntry {
   const wallet = getWallet(userId)
   assertWalletBounds(wallet.balanceBerries, wallet.holdBerries)
+  const amountBerries = normalizeBerries(params.amountBerries)
 
-  if (!Number.isInteger(params.amountBerries) || params.amountBerries < 0) {
-    throw new Error('amountBerries must be a non-negative integer')
+  if (!isValidBerriesAmount(amountBerries) || amountBerries < 0) {
+    throw new Error('amountBerries must be a non-negative value with at most 2 decimal places')
   }
   const isCredit =
     params.type === "CREDIT" ||
@@ -171,26 +179,26 @@ export function pushWalletEntry(
     params.type === "RELEASE"
 
   if (params.type === "HOLD") {
-    if (wallet.balanceBerries < params.amountBerries) {
+    if (compareBerries(wallet.balanceBerries, amountBerries) < 0) {
       throw new Error('Insufficient balance')
     }
-    wallet.balanceBerries -= params.amountBerries
-    wallet.holdBerries += params.amountBerries
+    wallet.balanceBerries = subtractBerries(wallet.balanceBerries, amountBerries)
+    wallet.holdBerries = addBerries(wallet.holdBerries, amountBerries)
   } else if (params.type === "DEBIT") {
-    if (wallet.balanceBerries < params.amountBerries) {
+    if (compareBerries(wallet.balanceBerries, amountBerries) < 0) {
       throw new Error('Insufficient balance')
     }
-    wallet.balanceBerries -= params.amountBerries
+    wallet.balanceBerries = subtractBerries(wallet.balanceBerries, amountBerries)
   } else if (params.type === "RELEASE") {
-    if (wallet.holdBerries < params.amountBerries) {
+    if (compareBerries(wallet.holdBerries, amountBerries) < 0) {
       throw new Error('Insufficient hold balance')
     }
-    wallet.holdBerries -= params.amountBerries
-    wallet.balanceBerries += params.amountBerries
+    wallet.holdBerries = subtractBerries(wallet.holdBerries, amountBerries)
+    wallet.balanceBerries = addBerries(wallet.balanceBerries, amountBerries)
   } else {
-    wallet.balanceBerries += isCredit
-      ? params.amountBerries
-      : -params.amountBerries
+    wallet.balanceBerries = isCredit
+      ? addBerries(wallet.balanceBerries, amountBerries)
+      : subtractBerries(wallet.balanceBerries, amountBerries)
   }
 
   assertWalletBounds(wallet.balanceBerries, wallet.holdBerries)
@@ -202,7 +210,7 @@ export function pushWalletEntry(
     userId,
     type: params.type,
     reason: params.reason,
-    amountBerries: params.amountBerries,
+    amountBerries,
     balanceAfter: wallet.balanceBerries,
     holdAfter: wallet.holdBerries,
     externalRef: params.externalRef,
@@ -225,8 +233,9 @@ export function createTopup(params: {
   idempotencyKey: string
   rate: number
 }): WalletTopup {
-  const berriesCredited = Math.floor(
-    (params.amountMoneyMinor / 100) * params.rate,
+  const berriesCredited = convertMoneyMinorToBerries(
+    params.amountMoneyMinor,
+    params.rate,
   )
   const topup: WalletTopup = {
     id: nextId("topup"),
@@ -429,6 +438,9 @@ export function pushSpin(params: {
   }>
 }): SpinRecord {
   const createdAt = now()
+  const finalPriceBerries = normalizeBerries(params.finalPriceBerries)
+  const discountBerries = normalizeBerries(params.discountBerries ?? 0)
+  const commissionBerries = normalizeBerries(params.commissionBerries ?? 0)
   const normalizedItems = (params.items ?? [
     {
       productId: params.winningItem.id,
@@ -458,9 +470,9 @@ export function pushSpin(params: {
     groupDrawId: params.groupDrawId,
     status: params.status,
     oddsN: params.oddsN,
-    finalPriceBerries: params.finalPriceBerries,
-    discountBerries: params.discountBerries ?? 0,
-    commissionBerries: params.commissionBerries ?? 0,
+    finalPriceBerries,
+    discountBerries,
+    commissionBerries,
     appliedPromoCode: params.appliedPromoCode ?? null,
     appliedGiftCode: params.appliedGiftCode ?? null,
     winningItem: {

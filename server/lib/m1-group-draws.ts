@@ -4,6 +4,7 @@ import type { H3Event } from 'h3';
 import type { GroupDrawStatus, GroupUnderfillAction } from '@prisma/client';
 import { getAbFlagsAdapter } from '~~/server/lib/ab';
 import { findCatalogProductsByIdsRaw } from '~~/server/lib/m1-catalog';
+import { maxBerries, normalizeBerries } from '~~/server/lib/berries';
 import { notifyGroupDrawFinalized } from '~~/server/lib/notifications';
 import { findUserById } from '~~/server/lib/m1-store';
 import { getPersistenceRepository } from '~~/server/lib/persistence';
@@ -50,7 +51,6 @@ type MemoryGroupDrawState = {
 };
 
 declare global {
-  // eslint-disable-next-line no-var
   var __sbMemoryGroupDrawState: MemoryGroupDrawState | undefined;
 }
 
@@ -120,7 +120,7 @@ function buildDrawResponse(draw: GroupDrawRecord) {
 
 function calculateHoldBerries(items: { snapshotPriceMinor: number }[]) {
   const totalMinor = items.reduce((sum, item) => sum + item.snapshotPriceMinor, 0);
-  return Math.max(1, Math.ceil(totalMinor / 100));
+  return maxBerries(0.01, normalizeBerries(totalMinor / 100));
 }
 
 function selectWinnerIndex(length: number, seed: string) {

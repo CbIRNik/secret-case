@@ -5,6 +5,7 @@ definePageMeta({
 });
 
 const { data, refresh, pending } = await useAsyncData('admin-dashboard', () => $fetch('/api/v1/admin/dashboard'));
+const { formatBerries } = usePriceDisplay();
 
 const stats = computed(() => data.value ?? {
   totalUsers: 0,
@@ -35,7 +36,7 @@ const stats = computed(() => data.value ?? {
       </article>
       <article class="rounded-lg border p-4">
         <p class="text-xs text-muted-foreground">Revenue today (berries)</p>
-        <p class="text-2xl font-semibold">{{ stats.revenueTodayBerries }}</p>
+        <p class="text-2xl font-semibold">{{ formatBerries(stats.revenueTodayBerries, 2, 0) }}</p>
       </article>
       <article class="rounded-lg border p-4">
         <p class="text-xs text-muted-foreground">Active users</p>
@@ -43,7 +44,9 @@ const stats = computed(() => data.value ?? {
       </article>
       <article class="rounded-lg border p-4">
         <p class="text-xs text-muted-foreground">Wallet balance / hold</p>
-        <p class="text-2xl font-semibold break-words">{{ stats.walletBalanceBerries }} / {{ stats.walletHoldBerries }}</p>
+        <p class="text-2xl font-semibold break-words">
+          {{ formatBerries(stats.walletBalanceBerries, 2, 0) }} / {{ formatBerries(stats.walletHoldBerries, 2, 0) }}
+        </p>
       </article>
     </div>
 
@@ -64,7 +67,7 @@ const stats = computed(() => data.value ?? {
             <tr v-for="day in stats.last7Days" :key="day.date" class="border-t">
               <td class="px-4 py-2">{{ day.date }}</td>
               <td class="px-4 py-2">{{ day.spins }}</td>
-              <td class="px-4 py-2">{{ day.revenueBerries }}</td>
+              <td class="px-4 py-2">{{ formatBerries(day.revenueBerries, 2, 0) }}</td>
             </tr>
           </tbody>
         </table>

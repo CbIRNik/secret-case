@@ -1,5 +1,6 @@
 import { getQuery } from 'h3';
 import { getPrismaClient } from '~~/server/lib/persistence/prisma-client';
+import { coerceNumericValue, normalizeBerries } from '~~/server/lib/berries';
 import { requireAdminRole } from '~~/server/lib/m1-auth';
 import { listUsers } from '~~/server/lib/m1-store';
 
@@ -82,8 +83,12 @@ export default defineEventHandler(async (event) => {
       status: user.status,
       roles: user.roles.map((entry) => entry.role),
       createdAt: user.createdAt,
-      walletBalanceBerries: user.wallet?.balanceBerries ?? 0,
-      walletHoldBerries: user.wallet?.holdBerries ?? 0,
+      walletBalanceBerries: user.wallet?.balanceBerries != null
+        ? normalizeBerries(coerceNumericValue(user.wallet.balanceBerries))
+        : 0,
+      walletHoldBerries: user.wallet?.holdBerries != null
+        ? normalizeBerries(coerceNumericValue(user.wallet.holdBerries))
+        : 0,
     })),
   };
 });

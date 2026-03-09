@@ -1,3 +1,5 @@
+import { NOTIFICATIONS_DROPDOWN_PAGE_SIZE } from '~~/shared/config/notifications'
+
 const LIVE_SYNC_INTERVAL_MS = 12_000
 
 export function useRealtimeUiEvents() {
@@ -6,9 +8,12 @@ export function useRealtimeUiEvents() {
   const sessionStore = core.stores.session()
   const notificationsStore = core.stores.notifications()
   const spinHistoryStore = core.stores.spinHistory()
+  const { pushToast } = useAppToast()
+  const { getTitle, getBody } = useNotificationCopy()
 
   let syncTimerId: number | undefined
   const syncInFlight = ref(false)
+  const hasNotificationBaseline = ref(false)
 
   async function syncNow() {
     if (syncInFlight.value) {
@@ -24,12 +29,24 @@ export function useRealtimeUiEvents() {
       const authenticated = await sessionStore.refreshMe(true)
       if (!authenticated) {
         notificationsStore.reset()
+        hasNotificationBaseline.value = false
         stopSyncTimer()
         return
       }
 
+      const previousTopupNotificationIds = new Set(
+        notificationsStore.unreadPreviewItems
+          .filter((item) => item.type === "WALLET_TOPUP_CONFIRMED")
+          .map((item) => item.id),
+      )
+
       const tasks: Array<Promise<unknown>> = [
-        notificationsStore.refresh({ unreadOnly: true, page: 1, pageSize: 20, updateItems: false }),
+        notificationsStore.refresh({
+          unreadOnly: true,
+          page: 1,
+          pageSize: NOTIFICATIONS_DROPDOWN_PAGE_SIZE,
+          updateItems: false,
+        }),
       ]
 
       if (route.path.startsWith("/profile/history") && !spinHistoryStore.loading) {
@@ -37,6 +54,22 @@ export function useRealtimeUiEvents() {
       }
 
       await Promise.allSettled(tasks)
+
+      const newTopupNotifications = notificationsStore.unreadPreviewItems
+        .filter((item) =>
+          item.type === "WALLET_TOPUP_CONFIRMED" && !previousTopupNotificationIds.has(item.id),
+        )
+
+      if (hasNotificationBaseline.value) {
+        for (const item of newTopupNotifications) {
+          pushToast({
+            title: getTitle(item),
+            description: getBody(item),
+          })
+        }
+      } else {
+        hasNotificationBaseline.value = true
+      }
     } finally {
       syncInFlight.value = false
     }

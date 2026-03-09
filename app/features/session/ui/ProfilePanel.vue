@@ -31,6 +31,7 @@ const emit = defineEmits<{
 }>();
 const { t, te } = useI18n();
 const runtimeConfig = useRuntimeConfig();
+const { formatBerries } = usePriceDisplay();
 
 const roleColors: Record<string, string> = {
   BUYER: 'bg-blue-500/10 text-blue-600',
@@ -96,6 +97,10 @@ function getTopupStateLabel(state: string) {
   const key = `profile.panel.topup.states.${state}`;
   return te(key) ? t(key) : state;
 }
+
+function formatWalletBalance(value: number) {
+  return formatBerries(value, 2, 0);
+}
 </script>
 
 <template>
@@ -139,7 +144,7 @@ function getTopupStateLabel(state: string) {
             <p class="text-sm text-muted-foreground">{{ t('profile.panel.balanceLabel') }}</p>
             <div class="flex items-baseline gap-2">
               <span data-testid="profile-wallet-balance-value" class="text-2xl font-bold tabular-nums">
-                {{ wallet.balanceBerries.toLocaleString() }}
+                {{ formatWalletBalance(wallet.balanceBerries) }}
               </span>
               <Cherry class="size-5 text-primary" />
             </div>
@@ -149,7 +154,7 @@ function getTopupStateLabel(state: string) {
 
       <div v-if="wallet.holdBerries && wallet.holdBerries > 0" class="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
         <span>{{ t('profile.panel.onHoldLabel') }}</span>
-        <span class="font-medium tabular-nums">{{ wallet.holdBerries }}</span>
+        <span class="font-medium tabular-nums">{{ formatWalletBalance(wallet.holdBerries) }}</span>
       </div>
     </div>
 

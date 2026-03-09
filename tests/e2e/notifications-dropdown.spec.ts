@@ -87,6 +87,54 @@ test.describe('Notifications dropdown', () => {
     await expect(page.getByTestId('notifications-actions-on-page-hint')).toBeVisible();
   });
 
+  test('dropdown requests unread preview with explicit cap and shows full preview slice', async ({ page }) => {
+    const notifications = Array.from({ length: 80 }, (_, index) => ({
+      id: `ntf-cap-${index + 1}`,
+      type: 'TEST',
+      title: `Notification ${index + 1}`,
+      body: `Body ${index + 1}`,
+      metadata: null,
+      read: false,
+      readAt: null,
+      createdAt: new Date(Date.now() - index * 1000).toISOString(),
+    }));
+    const requestedPageSizes: number[] = [];
+
+    await page.route('**/api/v1/notifications*', async (route: Route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+
+      const requestUrl = new URL(route.request().url());
+      const requestedPageSize = Number(requestUrl.searchParams.get('pageSize') ?? '0');
+      requestedPageSizes.push(requestedPageSize);
+      const pageSize = Number.isFinite(requestedPageSize) && requestedPageSize > 0 ? requestedPageSize : 20;
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: notifications.slice(0, pageSize),
+          unreadCount: notifications.length,
+          total: notifications.length,
+          page: 1,
+          pageSize,
+        }),
+      });
+    });
+
+    await loginWithMockProvider(page);
+    await page.getByTestId('notifications-bell').click();
+
+    const list = page.getByTestId('notifications-list');
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('notifications-badge-count')).toHaveText('80');
+    await expect(list.locator('[data-testid^="notification-item-"]')).toHaveCount(50);
+    expect(requestedPageSizes.length).toBeGreaterThan(0);
+    expect(requestedPageSizes.every((size) => size === 50)).toBe(true);
+  });
+
   test('marks notification as read when clicking item in dropdown', async ({ page }) => {
     const notificationId = 'ntf-1';
     let markReadCalled = false;
@@ -151,6 +199,9 @@ test.describe('Notifications dropdown', () => {
         return;
       }
 
+      const requestUrl = new URL(route.request().url());
+      expect(requestUrl.searchParams.get('unreadOnly')).toBe('true');
+
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -164,16 +215,6 @@ test.describe('Notifications dropdown', () => {
               metadata: null,
               read: false,
               readAt: null,
-              createdAt: new Date().toISOString(),
-            },
-            {
-              id: 'ntf-read',
-              type: 'TEST',
-              title: 'Read',
-              body: 'Read body',
-              metadata: null,
-              read: true,
-              readAt: new Date().toISOString(),
               createdAt: new Date().toISOString(),
             },
           ],

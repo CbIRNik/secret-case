@@ -18,10 +18,14 @@ type HeroSlide = {
 
 const core = useCore();
 const catalogStore = core.stores.catalog();
+const spinStore = core.stores.spinComposer();
+const sessionStore = core.stores.session();
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const { pushToast } = useAppToast();
 const { formatDualPriceMinor } = usePriceDisplay();
+const maxSpinItems = 20;
 
 function readQueryParam(value: unknown) {
   if (typeof value === 'string') return value;
@@ -100,6 +104,40 @@ const allItems = computed(() => catalogStore.items);
 
 const topItems = computed(() => [...allItems.value].sort((a, b) => b.priceMinor - a.priceMinor).slice(0, 3));
 const previewItems = computed(() => allItems.value.slice(0, 6));
+const selectedCountsByProductId = computed(() =>
+  spinStore.selectedIds.reduce<Record<string, number>>((acc, productId) => {
+    acc[productId] = (acc[productId] ?? 0) + 1;
+    return acc;
+  }, {}),
+);
+const canAddMoreToSpin = computed(() => spinStore.selectedIds.length < maxSpinItems);
+
+async function handleAddToSpin(itemId: string, itemTitle: string) {
+  const authenticated = await sessionStore.ensureSessionLoaded();
+  if (!authenticated) {
+    await router.push('/spin/compose');
+    return;
+  }
+
+  if (!canAddMoreToSpin.value) {
+    return;
+  }
+
+  const added = await spinStore.addToSpin(itemId);
+  if (!added) {
+    pushToast({
+      title: t('toast.requestFailed'),
+      description: t(spinStore.errorKey ?? 'spin.errors.generic'),
+      variant: 'destructive',
+    });
+    return;
+  }
+
+  pushToast({
+    title: t('toast.spinItemAdded'),
+    description: itemTitle,
+  });
+}
 
 function startHeroTimer() {
   if (slideCount.value <= 1 || sliderPaused.value) return;
@@ -321,8 +359,15 @@ onBeforeUnmount(() => stopHeroTimer());
           <p class="text-xs text-muted-foreground">{{ t('home.itemId', { id: item.id }) }}</p>
           <div class="mt-auto flex items-center justify-between pt-3">
             <span class="price-tag">{{ formatDualPriceMinor(item.priceMinor) }}</span>
-            <Button as-child size="sm" variant="outline">
-              <NuxtLink to="/spin/compose">{{ t('home.topItems.addToCase') }}</NuxtLink>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="!canAddMoreToSpin"
+              :data-testid="`home-top-item-${item.id}-add-to-spin`"
+              :data-selected="selectedCountsByProductId[item.id] ? 'true' : 'false'"
+              @click="handleAddToSpin(item.id, item.title)"
+            >
+              {{ t('home.topItems.addToCase') }}
             </Button>
           </div>
         </Card>
@@ -352,8 +397,15 @@ onBeforeUnmount(() => stopHeroTimer());
           <p class="text-xs text-muted-foreground">{{ t('home.itemId', { id: item.id }) }}</p>
           <div class="mt-auto flex items-center justify-between pt-3">
             <span class="font-semibold">{{ formatDualPriceMinor(item.priceMinor) }}</span>
-            <Button as-child size="sm" variant="outline">
-              <NuxtLink to="/spin/compose">{{ t('catalog.add') }}</NuxtLink>
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="!canAddMoreToSpin"
+              :data-testid="`home-preview-item-${item.id}-add-to-spin`"
+              :data-selected="selectedCountsByProductId[item.id] ? 'true' : 'false'"
+              @click="handleAddToSpin(item.id, item.title)"
+            >
+              {{ t('catalog.add') }}
             </Button>
           </div>
         </Card>

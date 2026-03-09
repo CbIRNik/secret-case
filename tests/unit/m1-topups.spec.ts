@@ -85,7 +85,7 @@ describe('m1 topups', () => {
     });
 
     expect(topup.rate).toBe(10);
-    expect(topup.berriesCredited).toBe(150);
+    expect(topup.berriesCredited).toBeCloseTo(1.5, 2);
   });
 
   it('reconciles stale topups and marks them failed', async () => {

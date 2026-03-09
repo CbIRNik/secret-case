@@ -3,6 +3,7 @@ import type { H3Event } from "h3"
 import { getPersistenceRepository } from "./persistence"
 import type { User } from "./m1-types"
 import { getBetterAuth } from "./better-auth"
+import { normalizeBerries } from "./berries"
 import {
   deleteCacheValue,
   getCacheValue,
@@ -41,7 +42,7 @@ async function ensureBetterAuthUserProfile(userId: string, event: H3Event) {
     return
   }
 
-  const startBonus = Number(config.mvp.walletStartBonusBerries)
+  const startBonus = normalizeBerries(Number(config.mvp.walletStartBonusBerries))
   await prisma.wallet.create({
     data: {
       userId,

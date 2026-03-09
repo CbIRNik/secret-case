@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, onMounted, ref, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { Home, History, Sparkles, Store, ShieldCheck, Settings2 } from 'lucide-vue-next'
 import { appNavLinks } from '~~/app/shared/config/navigation'
@@ -10,6 +10,7 @@ const spinStore = core.stores.spinComposer()
 const route = useRoute()
 const { t } = useI18n()
 const spinSelectedCount = computed(() => spinStore.selectedCount)
+const isClientMounted = ref(false)
 
 const iconByRoute: Record<string, Component> = {
   '/catalog': Home,
@@ -35,6 +36,10 @@ const visibleNavLinks = computed(() => {
     return roles.some((role: string) => item.roles?.includes(role as 'BUYER' | 'SELLER' | 'MODERATOR' | 'ADMIN'))
   }).slice(0, 5)
 })
+
+onMounted(() => {
+  isClientMounted.value = true
+})
 </script>
 
 <template>
@@ -56,7 +61,7 @@ const visibleNavLinks = computed(() => {
         >
           <component :is="iconByRoute[item.to]" class="size-4" />
           <span
-            v-if="item.to === '/spin/compose' && spinSelectedCount > 0"
+            v-if="item.to === '/spin/compose' && isClientMounted && spinSelectedCount > 0"
             data-testid="bottom-nav-spin-count"
             class="absolute right-2 top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary"
           >

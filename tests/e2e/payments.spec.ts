@@ -88,7 +88,8 @@ test.describe('Payments: topup intent, webhook and limits', () => {
     const walletAfterResponse = await request.get('/api/v1/wallet');
     expect(walletAfterResponse.status()).toBe(200);
     const walletAfter = await walletAfterResponse.json();
-    expect(walletAfter.balanceBerries).toBe(walletBefore.balanceBerries + created.topup.berriesCredited);
+    expect(created.topup.berriesCredited).toBeCloseTo(1.7, 2);
+    expect(walletAfter.balanceBerries).toBeCloseTo(walletBefore.balanceBerries + created.topup.berriesCredited, 2);
 
     const ledgerResponse = await request.get('/api/v1/wallet/ledger?limit=5');
     expect(ledgerResponse.status()).toBe(200);
@@ -100,7 +101,16 @@ test.describe('Payments: topup intent, webhook and limits', () => {
     expect(topupEntry).toBeTruthy();
     expect(topupEntry.type).toBe('CREDIT');
     expect(topupEntry.reason).toBe('TOPUP');
-    expect(topupEntry.amountBerries).toBe(created.topup.berriesCredited);
+    expect(topupEntry.amountBerries).toBeCloseTo(created.topup.berriesCredited, 2);
+
+    const notificationsResponse = await request.get('/api/v1/notifications?unreadOnly=true&page=1&pageSize=20');
+    expect(notificationsResponse.status()).toBe(200);
+    const notificationsBody = await notificationsResponse.json();
+    const topupNotification = (
+      notificationsBody.items as Array<{ type: string; metadata?: { topupId?: string; berriesCredited?: number } }>
+    ).find((item) => item.type === 'WALLET_TOPUP_CONFIRMED' && item.metadata?.topupId === created.topup.id);
+    expect(topupNotification).toBeTruthy();
+    expect(topupNotification?.metadata?.berriesCredited).toBeCloseTo(created.topup.berriesCredited, 2);
   });
 
   test('webhook with unsupported payload returns 400', async ({ request }) => {
