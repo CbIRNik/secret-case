@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import { Button } from '~/components/ui/button';
 import ProfilePanel from '~~/app/features/session/ui/ProfilePanel.vue';
@@ -8,14 +9,42 @@ const sessionStore = core.stores.session();
 const amount = ref(0);
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const runtimeConfig = useRuntimeConfig();
+const { t, te } = useI18n();
+const { pushToast } = useAppToast();
+const { formatBerries } = usePriceDisplay();
 
 definePageMeta({
   middleware: ['auth'],
 });
 
+const walletBerriesRate = computed(() => {
+  const parsedRate = Number(runtimeConfig.public.walletBerriesRate);
+  return Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 10;
+});
+
 function readQueryParam(value: unknown) {
   return typeof value === 'string' ? value : undefined;
+}
+
+function resetTopupAmount() {
+  amount.value = 0;
+}
+
+function formatCreditedBerries(value?: number) {
+  return formatBerries(value ?? 0, 2, 0);
+}
+
+function getTopupErrorToast(error: unknown) {
+  if (error instanceof Error && te(error.message)) {
+    return t(error.message);
+  }
+
+  if (sessionStore.topupError && te(sessionStore.topupError)) {
+    return t(sessionStore.topupError);
+  }
+
+  return t('profile.panel.topup.errors.generic');
 }
 
 async function startTopup() {
@@ -34,7 +63,39 @@ async function startTopup() {
   }
 
   try {
-    const result = await sessionStore.startTopupFlow(normalizedAmount);
+    const estimatedCreditedBerries = normalizedAmount / walletBerriesRate.value;
+    const topupPromise = sessionStore.startTopupFlow(normalizedAmount).then((result) => {
+      if (result.action === 'failed') {
+        throw new Error('toast.topupFailed');
+      }
+      if (result.action === 'canceled') {
+        throw new Error('toast.topupCanceled');
+      }
+      return result;
+    });
+
+    pushToast({
+      promise: topupPromise,
+      loading: t('toast.topupLoading'),
+      success: (result) => {
+        if (result.action === 'redirect') {
+          return t('toast.topupRedirect');
+        }
+        if (result.action === 'pending') {
+          return t('toast.topupPending');
+        }
+        return t('toast.topupSuccess', {
+          berries: formatCreditedBerries(result.creditedBerries ?? estimatedCreditedBerries),
+        });
+      },
+      error: (error) => getTopupErrorToast(error),
+    });
+
+    const result = await topupPromise;
+    if (result.action === 'confirmed' || result.action === 'completed') {
+      resetTopupAmount();
+    }
+
     if (result.action !== 'redirect' || !result.redirectUrl || !import.meta.client) {
       return;
     }
@@ -65,6 +126,25 @@ async function processTopupReturnFromRoute() {
   });
   if (!handled) {
     return;
+  }
+
+  if (handled.status === 'done') {
+    resetTopupAmount();
+    pushToast({
+      title: t('toast.topupSuccess', {
+        berries: formatCreditedBerries(handled.creditedBerries),
+      }),
+    });
+  } else if (handled.status === 'failed') {
+    pushToast({
+      title: t('toast.topupFailed'),
+      variant: 'destructive',
+    });
+  } else if (handled.status === 'canceled') {
+    pushToast({
+      title: t('toast.topupCanceled'),
+      variant: 'destructive',
+    });
   }
 
   const query = { ...route.query };

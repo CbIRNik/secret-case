@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch, computed, ref } from 'vue';
+import { nextTick, watch, computed } from 'vue';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
@@ -44,7 +44,6 @@ const busyStates = new Set(['creating', 'awaiting_redirect', 'redirecting', 'con
 const minTopupAmount = 1000;
 const amountInputId = 'topup-amount';
 const amountHintId = 'topup-amount-hint';
-const isAmountInputEmpty = ref(false);
 
 const {
   inputRef: amountInputRef,
@@ -65,6 +64,7 @@ const {
 );
 
 const isAmountValid = computed(() => Number.isFinite(props.amount) && props.amount >= minTopupAmount);
+const hasAmountInput = computed(() => Number.isFinite(props.amount) && props.amount > 0);
 const walletBerriesRate = computed(() => {
   const parsedRate = Number(runtimeConfig.public.walletBerriesRate);
   return Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 10;
@@ -75,7 +75,13 @@ watch(
   (value) => {
     const normalized = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
     setAmountValue(normalized);
-    isAmountInputEmpty.value = normalized === 0;
+    if (normalized === 0) {
+      void nextTick(() => {
+        if (amountInputRef.value) {
+          amountInputRef.value.value = '';
+        }
+      });
+    }
   },
   { immediate: true },
 );
@@ -88,7 +94,6 @@ watch(amountNumberValue, (value) => {
 function handleAmountInput(event: Event) {
   const target = event.target as HTMLInputElement;
   const digits = target.value.replace(/\D/g, '');
-  isAmountInputEmpty.value = digits.length === 0;
   const normalized = digits.length === 0 ? 0 : Math.max(0, Math.round(Number.parseInt(digits, 10)));
   emit('update:amount', normalized);
 }
@@ -179,13 +184,14 @@ function formatWalletBalance(value: number) {
             :placeholder="t('profile.panel.topup.amountPlaceholder')"
             :aria-describedby="amountHintId"
             @input="handleAmountInput"
+            @change="handleAmountInput"
           />
           <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{{ t('common.currencyRub') }}</span>
         </div>
         <Button
           data-testid="wallet-topup" 
           class="w-full gap-2 sm:w-auto"
-          :disabled="busyStates.has(topupState) || isAmountInputEmpty || !isAmountValid"
+          :disabled="busyStates.has(topupState) || !hasAmountInput || !isAmountValid"
           @click="emit('topup')"
         >
           <Loader2 v-if="busyStates.has(topupState)" class="size-4 animate-spin" />

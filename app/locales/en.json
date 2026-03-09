@@ -95,7 +95,13 @@
     "offline": "Offline mode",
     "offlineDesc": "Connection lost. You can continue browsing cached pages.",
     "online": "Connection restored",
-    "spinItemAdded": "Item added to spin"
+    "spinItemAdded": "Item added to spin",
+    "topupLoading": "Creating wallet top-up",
+    "topupRedirect": "Payment created. Redirecting to provider.",
+    "topupPending": "Payment created and awaiting confirmation.",
+    "topupSuccess": "Balance topped up by +{berries} berries.",
+    "topupFailed": "Could not top up the balance.",
+    "topupCanceled": "Top-up was canceled."
   },
   "errors": {
     "network": "Network issue detected. Check your connection and try again.",

@@ -47,6 +47,9 @@ export interface TopupCreateResponse {
     status?: string;
     provider?: string;
     providerPaymentId?: string;
+    berriesCredited?: number;
+    amountMoneyMinor?: number;
+    currency?: string;
   };
   paymentIntent?: {
     id: string;
@@ -62,6 +65,9 @@ export interface TopupConfirmResponse {
     status: string;
     provider?: string;
     providerPaymentId?: string;
+    berriesCredited?: number;
+    amountMoneyMinor?: number;
+    currency?: string;
   };
   wallet: WalletDto;
 }
@@ -72,6 +78,9 @@ export interface TopupStatusResponse {
     status: string;
     provider?: string;
     providerPaymentId?: string;
+    berriesCredited?: number;
+    amountMoneyMinor?: number;
+    currency?: string;
   };
 }
 

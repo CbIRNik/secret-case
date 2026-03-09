@@ -99,10 +99,15 @@ export const useSessionStore = defineStore("session", () => {
     return response
   }
 
-  async function startTopupFlow(amountMoneyMinor: number) {
+  async function startTopupFlow(amountMoneyRubles: number) {
     if (!wallet.value) {
       throw new Error("User is not authenticated")
     }
+
+    const normalizedRubles = Number.isFinite(amountMoneyRubles)
+      ? Math.max(0, Math.round(amountMoneyRubles))
+      : 0
+    const amountMoneyMinor = normalizedRubles * 100
 
     topupError.value = null
     topupProvider.value = null
@@ -119,6 +124,7 @@ export const useSessionStore = defineStore("session", () => {
       activeTopupId.value = topupId
       const provider =
         response.paymentIntent?.provider ?? response.topup.provider ?? null
+      const creditedBerries = response.topup.berriesCredited
       topupProvider.value = provider
       const paymentStatus = normalizePaymentStatus(
         response.paymentIntent?.status ?? response.topup.status,
@@ -131,6 +137,7 @@ export const useSessionStore = defineStore("session", () => {
           topupId,
           provider,
           redirectUrl: response.paymentIntent.redirectUrl,
+          creditedBerries,
         }
       }
 
@@ -142,32 +149,37 @@ export const useSessionStore = defineStore("session", () => {
         paymentStatus === "unknown"
       ) {
         if (provider === "mock") {
-          await confirmTopupFlow(topupId)
-          return { action: "confirmed" as const, topupId, provider }
+          const confirmed = await confirmTopupFlow(topupId)
+          return {
+            action: "confirmed" as const,
+            topupId,
+            provider,
+            creditedBerries: confirmed.topup.berriesCredited,
+          }
         }
         topupState.value = "processing"
-        return { action: "pending" as const, topupId, provider }
+        return { action: "pending" as const, topupId, provider, creditedBerries }
       }
 
       if (paymentStatus === "succeeded") {
         topupState.value = "confirming"
         await Promise.all([refreshMe(true), refreshNotificationsAfterAction()])
         topupState.value = "done"
-        return { action: "completed" as const, topupId, provider }
+        return { action: "completed" as const, topupId, provider, creditedBerries }
       }
 
       if (paymentStatus === "failed") {
         topupState.value = "failed"
-        return { action: "failed" as const, topupId, provider }
+        return { action: "failed" as const, topupId, provider, creditedBerries }
       }
 
       if (paymentStatus === "canceled") {
         topupState.value = "canceled"
-        return { action: "canceled" as const, topupId, provider }
+        return { action: "canceled" as const, topupId, provider, creditedBerries }
       }
 
       topupState.value = "processing"
-      return { action: "pending" as const, topupId, provider }
+      return { action: "pending" as const, topupId, provider, creditedBerries }
     } catch (error) {
       topupState.value = "failed"
       topupError.value = mapTopupApiError(error)
@@ -192,28 +204,40 @@ export const useSessionStore = defineStore("session", () => {
     const paymentStatus = normalizePaymentStatus(params.paymentStatus)
     if (paymentStatus === "failed") {
       topupState.value = "failed"
-      return true
+      return { handled: true as const, status: "failed" as const }
     }
 
     if (paymentStatus === "canceled") {
       topupState.value = "canceled"
-      return true
+      return { handled: true as const, status: "canceled" as const }
     }
 
     if (paymentStatus === "succeeded") {
       topupState.value = "confirming"
-      await Promise.all([refreshMe(true), refreshNotificationsAfterAction()])
+      const [, , topupStatus] = await Promise.all([
+        refreshMe(true),
+        refreshNotificationsAfterAction(),
+        api.wallet.getTopup(topupId),
+      ])
       topupState.value = "done"
-      return true
+      return {
+        handled: true as const,
+        status: "done" as const,
+        creditedBerries: topupStatus.topup.berriesCredited,
+      }
     }
 
     if ((params.provider ?? topupProvider.value) === "mock") {
-      await confirmTopupFlow(topupId)
-      return true
+      const confirmed = await confirmTopupFlow(topupId)
+      return {
+        handled: true as const,
+        status: "done" as const,
+        creditedBerries: confirmed.topup.berriesCredited,
+      }
     }
 
     topupState.value = "processing"
-    return true
+    return { handled: true as const, status: "processing" as const }
   }
 
   function markTopupRedirecting() {
@@ -330,8 +354,8 @@ export const useSessionStore = defineStore("session", () => {
     }
   }
 
-  async function mockTopup(amountMoneyMinor: number) {
-    return startTopupFlow(amountMoneyMinor)
+  async function mockTopup(amountMoneyRubles: number) {
+    return startTopupFlow(amountMoneyRubles)
   }
 
   return {
