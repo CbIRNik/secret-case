@@ -218,6 +218,15 @@ await callOnce("spin-compose-bootstrap", async () => {
 onMounted(() => {
   spinStore.restorePersistedState();
   schedulePanelHeightsSync();
+  void nextTick(() => {
+    schedulePanelHeightsSync();
+  });
+  setTimeout(() => {
+    schedulePanelHeightsSync();
+  }, 0);
+  setTimeout(() => {
+    schedulePanelHeightsSync();
+  }, 300);
   syncDesktopPanelWidth();
   leftPanelResizeObserver = new ResizeObserver(() => {
     schedulePanelHeightsSync();
@@ -256,6 +265,8 @@ watch(
     spinStore.spinResult,
     spinStore.spinning,
     spinStore.loading,
+    spinStore.selectedCount,
+    spinStore.excludedIds.length,
   ],
   async () => {
     await nextTick();
