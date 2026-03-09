@@ -35,8 +35,8 @@ test("spin compose desktop split keeps height, scroll and padding after reload",
 
   const controlsPanel = page.getByTestId("spin-controls-panel")
   const productsPanel = page.getByTestId("spin-products-panel")
-  const controlsSection = page.getByTestId("spin-controls-section")
   const caseSection = page.getByTestId("spin-case-section")
+  const controlsSection = page.getByTestId("spin-controls-section")
   const selectedProductsGrid = page.getByTestId("selected-products-grid")
   const activateCodesButton = page.getByTestId("spin-activate-codes-button")
   const spinSubmitButton = page.getByTestId("spin-submit-button")
@@ -206,13 +206,19 @@ test("spin compose desktop keeps panel widths stable during spin", async ({ page
 
   const controlsPanel = page.getByTestId("spin-controls-panel")
   const productsPanel = page.getByTestId("spin-products-panel")
+  const caseSection = page.getByTestId("spin-case-section")
+  const controlsSection = page.getByTestId("spin-controls-section")
 
   const before = await Promise.all([
     controlsPanel.boundingBox(),
     productsPanel.boundingBox(),
+    caseSection.boundingBox(),
+    controlsSection.boundingBox(),
   ])
   expect(before[0]).not.toBeNull()
   expect(before[1]).not.toBeNull()
+  expect(before[2]).not.toBeNull()
+  expect(before[3]).not.toBeNull()
 
   await page.getByTestId("spin-submit-button").click()
   await page.waitForTimeout(350)
@@ -220,10 +226,16 @@ test("spin compose desktop keeps panel widths stable during spin", async ({ page
   const during = await Promise.all([
     controlsPanel.boundingBox(),
     productsPanel.boundingBox(),
+    caseSection.boundingBox(),
+    controlsSection.boundingBox(),
   ])
   expect(during[0]).not.toBeNull()
   expect(during[1]).not.toBeNull()
+  expect(during[2]).not.toBeNull()
+  expect(during[3]).not.toBeNull()
 
   expect(Math.abs((during[0]?.width ?? 0) - (before[0]?.width ?? 0))).toBeLessThan(1)
   expect(Math.abs((during[1]?.width ?? 0) - (before[1]?.width ?? 0))).toBeLessThan(1)
+  expect(Math.abs((during[2]?.width ?? 0) - (before[2]?.width ?? 0))).toBeLessThan(1)
+  expect(Math.abs((during[3]?.width ?? 0) - (before[3]?.width ?? 0))).toBeLessThan(1)
 })

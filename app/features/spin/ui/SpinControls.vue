@@ -218,11 +218,11 @@ onBeforeUnmount(() => {
 
     <CardContent class="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
       <div
-        class="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch"
+        class="grid gap-4 lg:flex lg:min-h-0 lg:items-stretch"
       >
         <div
           data-testid="spin-case-section"
-          class="spin-case-section min-w-0 space-y-2.5 overflow-hidden rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="spin-case-section min-w-0 space-y-2.5 overflow-hidden rounded-xl border border-border/60 bg-muted/20 p-4 lg:flex lg:min-h-[21rem] lg:h-full lg:w-1/2 lg:flex-none lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
             <p class="truncate text-sm font-semibold">
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 
         <div
           data-testid="spin-controls-section"
-          class="min-w-0 space-y-3 overflow-hidden rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:flex-col"
+          class="min-w-0 space-y-3 overflow-hidden rounded-xl border border-border/60 bg-muted/20 px-4 pt-4 pb-4 lg:flex lg:min-h-[21rem] lg:h-full lg:w-1/2 lg:flex-none lg:flex-col"
         >
           <div class="flex items-center justify-between gap-2">
             <p class="truncate text-sm font-semibold">
