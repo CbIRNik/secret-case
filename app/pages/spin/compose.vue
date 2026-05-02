@@ -31,7 +31,6 @@ const {
 <template>
   <main class="spin-compose-main">
     <SpinComposeHeader
-      :badge-label="t('spin.equalOdds')"
       :subtitle="t('seo.defaultDescription')"
       :title="t('seo.route.spin')"
       @back="router.back()"

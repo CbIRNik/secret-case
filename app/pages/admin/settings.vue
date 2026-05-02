@@ -1,11 +1,14 @@
 <script setup lang="ts">
-definePageMeta({
-  middleware: ['admin'],
-});
+import { buildAdminPanelUrl } from '~~/app/features/admin/model/admin-panel';
 
-await navigateTo('/admin/config', { redirectCode: 301 });
+definePageMeta({ middleware: 'admin' });
+
+await navigateTo(buildAdminPanelUrl('/service-control'), {
+  external: true,
+  redirectCode: 302,
+});
 </script>
 
 <template>
-  <div class="min-h-screen p-8 text-sm text-muted-foreground">Redirecting to /admin/config…</div>
+  <div class="min-h-screen p-8 text-sm text-muted-foreground">Redirecting to service control…</div>
 </template>

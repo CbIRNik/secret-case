@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { quoteSpin, executeSpin, SpinConflictError } from '../../server/lib/m1-spin';
+import { quoteSpin, executeSpin, SpinConflictError } from '../../backend/lib/m1-spin';
+import type { PersistenceRepository } from '../../backend/lib/persistence/contract';
+import { createPersistenceRepositoryMock } from './helpers/persistence-repository';
+
+type PushSpinInput = Parameters<PersistenceRepository['pushSpin']>[0];
+type PushWalletEntryInput = Parameters<PersistenceRepository['pushWalletEntry']>[1];
 
 describe('m1-spin', () => {
   it('builds quote with deterministic final price and token', () => {
@@ -47,26 +52,27 @@ describe('m1-spin', () => {
   });
 
   it('executes spin and writes wallet debit', async () => {
-    let pushedSpinInput: any | null = null;
-    let pushedWalletEntryInput: any | null = null;
-    const repository: any = {
+    let pushedSpinInput: PushSpinInput | null = null;
+    let pushedWalletEntryInput: PushWalletEntryInput | null = null;
+    const repository = createPersistenceRepositoryMock({
       getWallet: async () => ({ balanceBerries: 999 }),
-      pushWalletEntry: async (_userId: string, input: any) => {
+      pushWalletEntry: async (_userId, input) => {
         pushedWalletEntryInput = input;
         return input;
       },
-      pushSpin: async (input: any) => {
+      pushSpin: async (input) => {
         pushedSpinInput = input;
         return {
-        id: 'spin_1',
-        status: 'COMMITTED',
-        oddsN: 2,
-        finalPriceBerries: 8,
-        winningItem: { id: 'prd_1', title: 'Наушники Blaze', priceMinor: 500, currency: 'RUB' },
-        createdAt: new Date().toISOString(),
+          id: 'spin_1',
+          userId: 'u1',
+          status: 'COMMITTED',
+          oddsN: 2,
+          finalPriceBerries: 8,
+          winningItem: { id: 'prd_1', title: 'Наушники Blaze', priceMinor: 500, currency: 'RUB' },
+          createdAt: new Date().toISOString(),
         };
       },
-    };
+    });
 
     const result = await executeSpin({
       repository,
@@ -83,17 +89,26 @@ describe('m1-spin', () => {
 
     const winnerEntries = pushedSpinInput?.items.filter((item: { isWinner: boolean }) => item.isWinner) ?? [];
     expect(winnerEntries).toHaveLength(1);
+    expect(pushedSpinInput?.items[0]).toEqual(
+      expect.objectContaining({
+        sellerId: "seed",
+        source: "LOCAL",
+        status: "ACTIVE",
+        version: 1,
+      }),
+    );
   });
 
   it('marks only one winner when duplicate products exist', async () => {
-    let pushedSpinInput: any | null = null;
-    const repository: any = {
+    let pushedSpinInput: PushSpinInput | null = null;
+    const repository = createPersistenceRepositoryMock({
       getWallet: async () => ({ balanceBerries: 999 }),
-      pushWalletEntry: async (_userId: string, input: any) => input,
-      pushSpin: async (input: any) => {
+      pushWalletEntry: async (_userId, input) => input,
+      pushSpin: async (input) => {
         pushedSpinInput = input;
         return {
           id: 'spin_1',
+          userId: 'u1',
           status: 'COMMITTED',
           oddsN: 3,
           finalPriceBerries: 7,
@@ -101,7 +116,7 @@ describe('m1-spin', () => {
           createdAt: new Date().toISOString(),
         };
       },
-    };
+    });
 
     await executeSpin({
       repository,

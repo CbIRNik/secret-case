@@ -13,8 +13,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     })
   }
 
-  const hasAdminRole = sessionStore.user?.roles?.includes("ADMIN")
-  if (!hasAdminRole) {
-    return navigateTo("/")
+  const roles = sessionStore.user?.roles ?? []
+  if (!roles.includes('ADMIN')) {
+    return navigateTo('/')
   }
 })

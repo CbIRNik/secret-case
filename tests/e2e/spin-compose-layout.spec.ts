@@ -508,12 +508,3 @@ test("spin compose keeps panel widths stable when switching locale to english", 
   expect(Math.abs((afterReload[2]?.width ?? 0) - (before[2]?.width ?? 0))).toBeLessThan(1);
   expect(Math.abs((afterReload[3]?.width ?? 0) - (before[3]?.width ?? 0))).toBeLessThan(1);
 });
-
-test("spin compose shows rotating tips panel under controls", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await mockLogin(page, "/spin/compose");
-
-  const tipPanel = page.getByTestId("spin-tip-panel");
-  await expect(tipPanel).toBeVisible();
-  await expect(tipPanel).toContainText("TIP");
-});

@@ -8,5 +8,9 @@ data:
   NODE_ENV: production
   NUXT_HOST: 0.0.0.0
   NUXT_PORT: "3000"
+  MVP_PERSISTENCE_DRIVER: memory
+  AB_PLATFORM_ENABLED: "false"
+  AB_PLATFORM_BASE_URL: ""
+  AB_REGISTER_ON_STARTUP: "false"
   STORAGE_PROVIDER: local
   STORAGE_LOCAL_DIR: .data/uploads

@@ -76,9 +76,6 @@ const { t } = useI18n()
         <p class="text-xs text-muted-foreground">
           &copy; {{ new Date().getFullYear() }} {{ t('common.appName') }}. {{ t('footer.rights') }}
         </p>
-        <p class="text-xs text-muted-foreground">
-          {{ t('footer.demo') }}
-        </p>
       </div>
     </div>
   </footer>

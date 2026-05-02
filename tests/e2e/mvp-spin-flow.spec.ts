@@ -143,6 +143,8 @@ test.describe("MVP spin flow (TDD)", () => {
 
     await expect(page.getByTestId("spin-result-item")).toBeVisible()
     await expect(page.getByTestId("spin-result-odds")).toBeVisible()
+    await expect(page.getByText(/Request failed|Запрос не выполнен/i)).toHaveCount(0)
+    await expect(page.getByText(/Could not complete the action|Не удалось выполнить действие/i)).toHaveCount(0)
   })
 
   test("buyer can apply gift code in quote", async ({ page }) => {

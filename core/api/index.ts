@@ -1,506 +1,382 @@
-export interface UserDto {
-  id: string;
-  email: string;
-  name: string;
-  image?: string;
-  roles: string[];
-  status?: 'ACTIVE' | 'BLOCKED';
-  blockedAt?: string | null;
+import type { ICoreApi } from "./contract";
+import type {
+  NotificationsMarkAllReadResponse,
+  NotificationDto,
+} from "~~/core/contracts/api";
+
+export type ApiClient = NonNullable<ReturnType<typeof useNuxtApp>["$api"]>;
+
+type EdenErrorLike = {
+  status?: unknown;
+  value?: unknown;
+  message?: string;
+  name?: string;
+} | null;
+
+type EdenResult<TData> = {
+  data: TData | null;
+  error: EdenErrorLike;
+  status: number;
+  response: Response;
+};
+
+export function getApiClient(): ApiClient {
+  return useNuxtApp().$api;
 }
 
-export interface WalletDto {
-  userId?: string;
-  balanceBerries: number;
-  holdBerries: number;
-  updatedAt?: string;
+export const apiClient = new Proxy({} as ApiClient, {
+  get(_target, key, receiver) {
+    return Reflect.get(getApiClient() as unknown as object, key, receiver);
+  },
+});
+
+function errorPayload(error: EdenErrorLike) {
+  if (!error || typeof error.value === "undefined" || error.value === null) {
+    return null;
+  }
+
+  return typeof error.value === "object"
+    ? (error.value as Record<string, unknown>)
+    : { message: String(error.value) };
 }
 
-export interface MeResponse {
-  user: UserDto;
-  wallet: WalletDto;
+function resolveErrorPath(response: Response, fallback?: string) {
+  if (fallback) {
+    return fallback;
+  }
+
+  if (!response.url) {
+    return "unknown";
+  }
+
+  try {
+    const url = new URL(response.url);
+    return url.pathname || response.url;
+  } catch {
+    return response.url;
+  }
 }
 
-export interface NotificationDto {
-  id: string;
-  userId?: string;
-  type: string;
-  title: string;
-  body: string;
-  metadata?: Record<string, unknown> | null;
-  read: boolean;
-  readAt?: string | null;
-  createdAt: string;
-}
+function normalizeEdenError(
+  result: EdenResult<unknown>,
+  fallbackPath?: string,
+) {
+  const status =
+    typeof result.error?.status === "number"
+      ? result.error.status
+      : result.status;
+  const payload = errorPayload(result.error);
+  const statusMessage =
+    (typeof payload?.statusMessage === "string" && payload.statusMessage) ||
+    (typeof payload?.message === "string" && payload.message) ||
+    result.error?.message ||
+    "Request failed";
+  const path = resolveErrorPath(result.response, fallbackPath);
 
-export interface AuthSessionResponse {
-  authenticated: boolean;
-  user?: UserDto;
-}
-
-export interface LogoutResponse {
-  ok: boolean;
-}
-
-export interface TopupCreateResponse {
-  topup: {
-    id: string;
-    status?: string;
-    provider?: string;
-    providerPaymentId?: string;
-    berriesCredited?: number;
-    amountMoneyMinor?: number;
-    currency?: string;
+  const error = new Error(`${path}: ${status} ${statusMessage}`) as Error & {
+    status: number;
+    statusCode: number;
+    statusMessage: string;
+    data: Record<string, unknown> | null;
+    response: {
+      status: number;
+      _data: Record<string, unknown> | null;
+    };
   };
-  paymentIntent?: {
-    id: string;
-    status: string;
-    provider: string;
-    redirectUrl?: string;
+
+  error.status = status;
+  error.statusCode = status;
+  error.statusMessage = statusMessage;
+  error.data = payload;
+  error.response = {
+    status,
+    _data: payload,
   };
+
+  return error;
 }
 
-export interface TopupConfirmResponse {
-  topup: {
-    id: string;
-    status: string;
-    provider?: string;
-    providerPaymentId?: string;
-    berriesCredited?: number;
-    amountMoneyMinor?: number;
-    currency?: string;
-  };
-  wallet: WalletDto;
+async function edenOk<TData>(
+  request: Promise<EdenResult<TData>>,
+  fallbackPath?: string,
+): Promise<TData> {
+  const result = await request;
+  if (result.error) {
+    throw normalizeEdenError(result as EdenResult<unknown>, fallbackPath);
+  }
+
+  if (result.data === null) {
+    throw normalizeEdenError(
+      {
+        ...result,
+        error: {
+          status: result.status,
+          message: "Empty response body",
+          value: null,
+        },
+      },
+      fallbackPath,
+    );
+  }
+
+  return result.data;
 }
 
-export interface TopupStatusResponse {
-  topup: {
-    id: string;
-    status: string;
-    provider?: string;
-    providerPaymentId?: string;
-    berriesCredited?: number;
-    amountMoneyMinor?: number;
-    currency?: string;
-  };
-}
-
-export interface ProductDto {
-  id: string;
-  sellerId?: string;
-  title: string;
-  priceMinor: number;
-  imageUrls?: string[];
-  currency?: 'RUB';
-  status?: 'ACTIVE' | 'BLOCKED';
-  source?: 'LOCAL' | 'WB';
-  sourceRef?: string;
-  category?: string;
-  version?: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface ProductChangeRequestDto {
-  id: string;
-  productId: string;
-  sellerId: string;
-  requestedVersion: number;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  patch: {
-    title?: string;
-    priceMinor?: number;
-  };
-  reviewedAt?: string | null;
-  reviewerId?: string | null;
-  rejectReason?: string | null;
-  createdAt: string;
-}
-
-export interface ProductChangeRequestModerationDto extends ProductChangeRequestDto {
-  product?: ProductDto | null;
-  diff: {
-    title: { from: string; to: string } | null;
-    priceMinor: { from: number; to: number } | null;
-  };
-}
-
-export interface UploadedImageVariantDto {
-  key: string;
-  url: string;
-  contentType: string;
-  size: number;
-  width: number;
-  height: number;
-}
-
-export interface UploadedImageDto extends UploadedImageVariantDto {
-  variants: {
-    thumb: UploadedImageVariantDto;
-    medium: UploadedImageVariantDto;
-  };
-}
-
-export interface SpinQuoteResponse {
-  items: ProductDto[];
-  oddsN: number;
-  avgPriceMinor: number;
-  commissionBerries: number;
-  discountBerries: number;
-  appliedPromoCode: string | null;
-  appliedGiftCode: string | null;
-  finalPriceBerries: number;
-  quoteToken: string;
-}
-
-export interface SpinExecuteResponse {
-  spin: {
-    id: string;
-    status: string;
-    oddsN: number;
-    finalPriceBerries: number;
-    winningItem: { title: string };
-    createdAt?: string;
-  };
-}
-
-export interface SpinHistoryRowDto {
-  id: string;
-  status: string;
-  winningItem: { title: string };
-  finalPriceBerries: number;
-  oddsN?: number;
-  createdAt?: string;
-}
-
-export interface SpinHistoryResponse {
-  items: SpinHistoryRowDto[];
-  meta: {
-    page: number;
-    pageSize: number;
-    total: number;
-    hasMore: boolean;
-  };
-}
-
-export interface SpinHistoryDetailItemDto {
-  id: string;
-  productId: string;
-  title: string;
-  priceMinor: number;
-  currency: 'RUB';
-  included: boolean;
-  isWinner: boolean;
-  orderIndex: number;
-  createdAt: string;
-}
-
-export interface SpinHistoryDetailDto {
-  id: string;
-  status: string;
-  oddsN: number;
-  finalPriceBerries: number;
-  discountBerries: number;
-  commissionBerries: number;
-  appliedPromoCode: string | null;
-  appliedGiftCode: string | null;
-  winningItem: {
-    id: string;
-    title: string;
-    priceMinor: number;
-    currency: 'RUB';
-  };
-  items: SpinHistoryDetailItemDto[];
-  createdAt: string;
-  committedAt?: string | null;
-  failedAt?: string | null;
-}
-
-export interface SpinHistoryDetailResponse {
-  spin: SpinHistoryDetailDto;
-}
-
-export interface GiftCodeResponse {
-  code: string;
-  issuerId?: string;
-  discountBerries: number;
-  maxUses?: number;
-  usesCount?: number;
-  remainingUses?: number;
-  expiresAt: string | null;
-  createdAt?: string;
-}
-
-export interface AbFlagsResponse {
-  flags: Record<string, unknown>;
-}
-
-export interface GroupDrawListItemDto {
-  id: string;
-  title: string;
-  minParticipants: number;
-  maxParticipants: number | null;
-  scheduledAt: string | null;
-  status: 'OPEN' | 'CLOSED' | 'CANCELED' | 'EXTENDED';
-  underfillAction: 'EXTEND' | 'CANCEL';
-  counts: {
-    items: number;
-    entries: number;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface GroupDrawDetailDto {
-  id: string;
-  title: string;
-  minParticipants: number;
-  maxParticipants: number | null;
-  scheduledAt: string | null;
-  status: 'OPEN' | 'CLOSED' | 'CANCELED' | 'EXTENDED';
-  underfillAction: 'EXTEND' | 'CANCEL';
-  createdBy: { id: string; name: string } | null;
-  createdAt: string;
-  updatedAt: string;
-  items: Array<{
-    id: string;
-    productId: string;
-    snapshotPriceMinor: number;
-    currency: 'RUB';
-    product: {
-      id: string;
-      title: string;
-      priceMinor: number;
-      currency: 'RUB';
-    } | null;
-    createdAt: string;
-  }>;
-  entries: Array<{
-    id: string;
-    userId: string;
-    spinId: string | null;
-    createdAt: string;
-  }>;
-}
-
-export interface GroupDrawEntryDto {
-  id: string;
-  groupDrawId: string;
-  userId: string;
-  spinId: string | null;
-  holdBerries: number;
-  createdAt: string;
-}
-
-export interface NotificationsResponse {
-  items: NotificationDto[];
-  unreadCount: number;
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface NotificationsMarkAllReadResponse {
-  updatedCount: number;
-}
-
-interface SpinQuotePayload {
-  productIds: string[];
-  excludedProductIds?: string[];
-  code?: string;
-  promoCode?: string;
-  giftCode?: string;
-  quoteToken?: string;
-}
-
-type FetchFn = typeof $fetch;
-
-export function createMvpApi(fetcher: FetchFn) {
+function createCoreApi(client: ApiClient): ICoreApi {
   return {
     auth: {
-      session: () => fetcher<AuthSessionResponse>('/api/v1/auth/session'),
-      me: () => fetcher<MeResponse>('/api/v1/me'),
-      logout: () =>
-        fetcher<LogoutResponse>('/api/v1/auth/logout', {
-          method: 'POST',
-        }),
+      session: () =>
+        edenOk(client.v1.auth.session.get(), "/api/v1/auth/session"),
+      providers: () =>
+        edenOk(client.v1.auth.providers.get(), "/api/v1/auth/providers"),
+      me: () => edenOk(client.v1.me.get(), "/api/v1/me"),
+      logout: () => edenOk(client.v1.auth.logout.post(), "/api/v1/auth/logout"),
     },
     wallet: {
-      createTopup: (payload: { amountMoneyMinor: number; currency: string }, idempotencyKey: string) =>
-        fetcher<TopupCreateResponse>('/api/v1/wallet/topups', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey },
-          body: payload,
-        }),
-      confirmTopup: (topupId: string, idempotencyKey: string) =>
-        fetcher<TopupConfirmResponse>(`/api/v1/wallet/topups/${topupId}/confirm`, {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey },
-        }),
-      getTopup: (topupId: string) =>
-        fetcher<TopupStatusResponse>(`/api/v1/wallet/topups/${topupId}`),
+      get: () => edenOk(client.v1.wallet.get(), "/api/v1/wallet"),
+      ledger: (query) =>
+        edenOk(
+          client.v1.wallet.ledger.get({
+            query,
+          }),
+          "/api/v1/wallet/ledger",
+        ),
+      createTopup: (payload, idempotencyKey) =>
+        edenOk(
+          client.v1.wallet.topups.post(payload, {
+            headers: { "Idempotency-Key": idempotencyKey },
+          }),
+          "/api/v1/wallet/topups",
+        ),
+      confirmTopup: (topupId, idempotencyKey) =>
+        edenOk(
+          client.v1.wallet.topups({ id: topupId }).confirm.post(undefined, {
+            headers: { "Idempotency-Key": idempotencyKey },
+          }),
+          `/api/v1/wallet/topups/${topupId}/confirm`,
+        ),
+      getTopup: (topupId) =>
+        edenOk(
+          client.v1.wallet.topups({ id: topupId }).get(),
+          `/api/v1/wallet/topups/${topupId}`,
+        ),
     },
     catalog: {
-      products: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/products'),
-      moderationProducts: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/moderation/products'),
-      sellerProducts: () => fetcher<{ items: ProductDto[] }>('/api/v1/catalog/seller/products'),
-      createProduct: (payload: { title: string; priceMinor: number; currency?: 'RUB'; imageUrls?: string[] }) =>
-        fetcher<{ item: ProductDto }>('/api/v1/catalog/products', {
-          method: 'POST',
-          body: payload,
-        }),
-      updateProduct: (id: string, payload: { title?: string; priceMinor?: number; imageUrls?: string[] }) =>
-        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}`, {
-          method: 'PATCH',
-          body: payload,
-        }),
-      createChangeRequest: (payload: { productId: string; title?: string; priceMinor?: number }) =>
-        fetcher<{ item: ProductChangeRequestDto }>('/api/v1/catalog/change-requests', {
-          method: 'POST',
-          body: payload,
-        }),
+      products: () =>
+        edenOk(client.v1.catalog.products.get(), "/api/v1/catalog/products"),
+      moderationProducts: () =>
+        edenOk(
+          client.v1.catalog.moderation.products.get(),
+          "/api/v1/catalog/moderation/products",
+        ),
+      sellerProducts: () =>
+        edenOk(
+          client.v1.catalog.seller.products.get(),
+          "/api/v1/catalog/seller/products",
+        ),
+      createProduct: (payload) =>
+        edenOk(
+          client.v1.catalog.products.post(payload),
+          "/api/v1/catalog/products",
+        ),
+      updateProduct: (id, payload) =>
+        edenOk(
+          client.v1.catalog.products({ id }).patch(payload),
+          `/api/v1/catalog/products/${id}`,
+        ),
+      createChangeRequest: (payload) =>
+        edenOk(
+          client.v1.catalog["change-requests"].post(payload),
+          "/api/v1/catalog/change-requests",
+        ),
       moderationChangeRequests: () =>
-        fetcher<{ items: ProductChangeRequestModerationDto[] }>('/api/v1/catalog/moderation/change-requests'),
-      approveChangeRequest: (id: string) =>
-        fetcher<{ request: ProductChangeRequestDto; product: ProductDto }>(
+        edenOk(
+          client.v1.catalog.moderation["change-requests"].get(),
+          "/api/v1/catalog/moderation/change-requests",
+        ),
+      approveChangeRequest: (id) =>
+        edenOk(
+          client.v1.catalog.moderation["change-requests"]({
+            id,
+          }).approve.post(),
           `/api/v1/catalog/moderation/change-requests/${id}/approve`,
-          {
-            method: 'POST',
-          },
         ),
-      rejectChangeRequest: (id: string, payload: { reason?: string }) =>
-        fetcher<{ request: ProductChangeRequestDto }>(
+      rejectChangeRequest: (id, payload) =>
+        edenOk(
+          client.v1.catalog.moderation["change-requests"]({ id }).reject.post(
+            payload,
+          ),
           `/api/v1/catalog/moderation/change-requests/${id}/reject`,
-          {
-            method: 'POST',
-            body: payload,
-          },
         ),
-      blockProduct: (id: string) =>
-        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}/block`, {
-          method: 'POST',
-        }),
-      unblockProduct: (id: string) =>
-        fetcher<{ item: ProductDto }>(`/api/v1/catalog/products/${id}/unblock`, {
-          method: 'POST',
-        }),
-      wbSearch: (query: string) =>
-        fetcher<{ items: ProductDto[] }>('/api/v1/catalog/wb/search', {
-          query: { q: query },
-        }),
-      wbAdd: (wbProductId: string) =>
-        fetcher<{ item: ProductDto }>('/api/v1/catalog/wb/add', {
-          method: 'POST',
-          body: { wbProductId },
-        }),
+      blockProduct: (id) =>
+        edenOk(
+          client.v1.catalog.products({ id }).block.post(),
+          `/api/v1/catalog/products/${id}/block`,
+        ),
+      unblockProduct: (id) =>
+        edenOk(
+          client.v1.catalog.products({ id }).unblock.post(),
+          `/api/v1/catalog/products/${id}/unblock`,
+        ),
+      wbSearch: (query) =>
+        edenOk(
+          client.v1.catalog.wb.search.get({ query: { q: query } }),
+          "/api/v1/catalog/wb/search",
+        ),
+      wbAdd: (wbProductId) =>
+        edenOk(
+          client.v1.catalog.wb.add.post({ wbProductId }),
+          "/api/v1/catalog/wb/add",
+        ),
       wbSync: () =>
-        fetcher<{ summary: { updated: number; skipped: number } }>('/api/v1/catalog/wb/sync', {
-          method: 'POST',
-        }),
+        edenOk(client.v1.catalog.wb.sync.post(), "/api/v1/catalog/wb/sync"),
+      search: (query) =>
+        edenOk(
+          client.v1.catalog.search.get({ query }),
+          "/api/v1/catalog/search",
+        ),
     },
     files: {
-      uploadImage: (file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        return fetcher<{ file: UploadedImageDto }>('/api/v1/files/upload', {
-          method: 'POST',
-          body: formData,
-        });
-      },
+      uploadImage: (file) =>
+        edenOk(client.v1.files.upload.post({ file }), "/api/v1/files/upload"),
     },
     spins: {
-      quote: (payload: SpinQuotePayload) =>
-        fetcher<SpinQuoteResponse>('/api/v1/spins/quote', {
-          method: 'POST',
-          body: payload,
-        }),
-      execute: (payload: SpinQuotePayload, idempotencyKey: string) =>
-        fetcher<SpinExecuteResponse>('/api/v1/spins', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey },
-          body: payload,
-        }),
-      history: (query?: { page?: number; pageSize?: number }) =>
-        fetcher<SpinHistoryResponse>('/api/v1/me/history/spins', {
-          query,
-        }),
-      historyById: (id: string) =>
-        fetcher<SpinHistoryDetailResponse>(`/api/v1/me/history/spins/${id}`),
+      quote: (payload) =>
+        edenOk(client.v1.spins.quote.post(payload), "/api/v1/spins/quote"),
+      execute: (payload, idempotencyKey) =>
+        edenOk(
+          client.v1.spins.post(payload, {
+            headers: { "Idempotency-Key": idempotencyKey },
+          }),
+          "/api/v1/spins",
+        ),
+      history: (query) =>
+        edenOk(
+          client.v1.me.history.spins.get({ query }),
+          "/api/v1/me/history/spins",
+        ),
+      historyById: (id) =>
+        edenOk(
+          client.v1.me.history.spins({ id }).get(),
+          `/api/v1/me/history/spins/${id}`,
+        ),
     },
     gifts: {
-      redeem: (code: string, idempotencyKey: string) =>
-        fetcher<GiftCodeResponse>('/api/v1/gifts/redeem', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey },
-          body: { code },
-        }),
-      create: (payload: { maxUses: number; discountBerries: number; ttlHours?: number }) =>
-        fetcher<GiftCodeResponse>('/api/v1/issuer/gifts', {
-          method: 'POST',
-          body: payload,
-        }),
+      redeem: (code, idempotencyKey) =>
+        edenOk(
+          client.v1.gifts.redeem.post(
+            { code },
+            {
+              headers: { "Idempotency-Key": idempotencyKey },
+            },
+          ),
+          "/api/v1/gifts/redeem",
+        ),
+      create: (payload) =>
+        edenOk(client.v1.issuer.gifts.post(payload), "/api/v1/issuer/gifts"),
     },
     notifications: {
-      list: (query?: { unreadOnly?: boolean; page?: number; pageSize?: number; limit?: number }) =>
-        fetcher<NotificationsResponse>('/api/v1/notifications', {
-          query,
-        }),
-      markRead: (id: string) => fetcher<{ item: NotificationDto }>(`/api/v1/notifications/${id}/read`, { method: 'POST' }),
-      markAllRead: () => fetcher<NotificationsMarkAllReadResponse>('/api/v1/notifications/read-all', { method: 'POST' }),
+      list: (query) =>
+        edenOk(client.v1.notifications.get({ query }), "/api/v1/notifications"),
+      markRead: async (id): Promise<{ item: NotificationDto }> =>
+        edenOk(
+          client.v1.notifications({ id }).read.post(),
+          `/api/v1/notifications/${id}/read`,
+        ),
+      markAllRead: (): Promise<NotificationsMarkAllReadResponse> =>
+        edenOk(
+          client.v1.notifications["read-all"].post(),
+          "/api/v1/notifications/read-all",
+        ),
     },
     ab: {
-      flags: (keys: string[]) =>
-        fetcher<AbFlagsResponse>('/api/v1/ab/flags', {
-          query: {
-            keys: keys.join(','),
-          },
-        }),
+      flags: (keys) =>
+        edenOk(
+          client.v1.ab.flags.get({
+            query: { keys: keys.join(",") },
+          }),
+          "/api/v1/ab/flags",
+        ),
     },
     groupDraws: {
-      create: (payload: {
-        title: string;
-        minParticipants: number;
-        maxParticipants?: number | null;
-        scheduledAt?: string | null;
-        underfillAction?: 'EXTEND' | 'CANCEL';
-        items: Array<{ productId: string }>;
-      }) =>
-        fetcher<{ groupDraw: GroupDrawDetailDto }>('/api/v1/group-draws', {
-          method: 'POST',
-          body: payload,
-        }),
-      list: (query?: { status?: string; limit?: number }) =>
-        fetcher<{ items: GroupDrawListItemDto[] }>('/api/v1/group-draws', {
-          query,
-        }),
-      get: (id: string) =>
-        fetcher<{ groupDraw: GroupDrawDetailDto }>(`/api/v1/group-draws/${id}`),
-      update: (
-        id: string,
-        payload: {
-          title?: string;
-          minParticipants?: number;
-          maxParticipants?: number | null;
-          scheduledAt?: string | null;
-          status?: 'OPEN' | 'CLOSED' | 'CANCELED' | 'EXTENDED';
-          underfillAction?: 'EXTEND' | 'CANCEL';
-        },
-      ) =>
-        fetcher<{ groupDraw: GroupDrawDetailDto }>(`/api/v1/group-draws/${id}`, {
-          method: 'PATCH',
-          body: payload,
-        }),
-      join: (id: string, idempotencyKey: string) =>
-        fetcher<{ entry: GroupDrawEntryDto }>(`/api/v1/group-draws/${id}/entries`, {
-          method: 'POST',
-          headers: { 'Idempotency-Key': idempotencyKey },
-        }),
-      finalize: (id: string) =>
-        fetcher<{ groupDraw: GroupDrawDetailDto }>(`/api/v1/group-draws/${id}/finalize`, {
-          method: 'POST',
-        }),
+      create: (payload) =>
+        edenOk(client.v1["group-draws"].post(payload), "/api/v1/group-draws"),
+      list: (query) =>
+        edenOk(client.v1["group-draws"].get({ query }), "/api/v1/group-draws"),
+      get: (id) =>
+        edenOk(
+          client.v1["group-draws"]({ id }).get(),
+          `/api/v1/group-draws/${id}`,
+        ),
+      update: (id, payload) =>
+        edenOk(
+          client.v1["group-draws"]({ id }).patch(payload),
+          `/api/v1/group-draws/${id}`,
+        ),
+      join: (id, idempotencyKey) =>
+        edenOk(
+          client.v1["group-draws"]({ id }).entries.post(undefined, {
+            headers: { "Idempotency-Key": idempotencyKey },
+          }),
+          `/api/v1/group-draws/${id}/entries`,
+        ),
+      finalize: (id) =>
+        edenOk(
+          client.v1["group-draws"]({ id }).finalize.post(),
+          `/api/v1/group-draws/${id}/finalize`,
+        ),
     },
-  };
+    admin: {
+      dashboard: () =>
+        edenOk(client.v1.admin.dashboard.get(), "/api/v1/admin/dashboard"),
+      config: () =>
+        edenOk(client.v1.admin.config.get(), "/api/v1/admin/config"),
+      patchConfig: (patch) =>
+        edenOk(client.v1.admin.config.patch({ patch }), "/api/v1/admin/config"),
+      deleteConfigKey: (key) =>
+        edenOk(
+          client.v1.admin.config({ key }).delete(),
+          `/api/v1/admin/config/${key}`,
+        ),
+      audit: (query) =>
+        edenOk(client.v1.admin.audit.get({ query }), "/api/v1/admin/audit"),
+      experiments: (query) =>
+        edenOk(
+          client.v1.admin.experiments.get({ query }),
+          "/api/v1/admin/experiments",
+        ),
+      createExperiment: (payload) =>
+        edenOk(
+          client.v1.admin.experiments.post(payload),
+          "/api/v1/admin/experiments",
+        ),
+      experimentAction: (id, action) =>
+        edenOk(
+          client.v1.admin.experiments({ id }).action.post({ action }),
+          `/api/v1/admin/experiments/${id}/action`,
+        ),
+      experimentReport: (id) =>
+        edenOk(
+          client.v1.admin.experiments({ id }).report.get(),
+          `/api/v1/admin/experiments/${id}/report`,
+        ),
+      antiFraudSignals: (query) =>
+        edenOk(
+          client.v1.admin["anti-fraud"].signals.get({ query }),
+          "/api/v1/admin/anti-fraud/signals",
+        ),
+      users: () => edenOk(client.v1.admin.users.get(), "/api/v1/admin/users"),
+      patchUsers: (payload) =>
+        edenOk(client.v1.admin.users.patch(payload), "/api/v1/admin/users"),
+      blockUser: (id) =>
+        edenOk(
+          client.v1.admin.users({ id }).block.post(),
+          `/api/v1/admin/users/${id}/block`,
+        ),
+    },
+  } satisfies ICoreApi;
 }
 
+export const coreApi = createCoreApi(apiClient);
 
-export * from './ab-platform';
+export type { ICoreApi, SpinQuotePayload } from "./contract";

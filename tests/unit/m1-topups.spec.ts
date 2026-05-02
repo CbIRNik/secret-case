@@ -6,8 +6,8 @@ import {
   setTopupPaymentContext,
   sumUserTopupsAmountMoneyMinor,
   updateTopupStatus,
-} from '../../server/lib/m1-store';
-import { reconcileStaleTopups } from '../../server/lib/payments/reconciliation';
+} from '../../backend/lib/m1-store';
+import { reconcileStaleTopups } from '../../backend/lib/payments/reconciliation';
 
 function setRuntimeConfig(config: Record<string, unknown>) {
   (globalThis as unknown as { useRuntimeConfig: () => Record<string, unknown> }).useRuntimeConfig = () => config;

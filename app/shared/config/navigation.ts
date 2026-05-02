@@ -29,7 +29,7 @@ export const appNavLinks: AppNavLink[] = [
     roles: ["MODERATOR", "ADMIN"],
   },
   {
-    to: "/admin/dashboard",
+    to: "/admin/integrations",
     labelKey: "nav.settings",
     requiresAuth: true,
     roles: ["ADMIN"],

@@ -168,7 +168,6 @@ function formatWalletBalance(value: number) {
       <div class="flex items-center gap-2">
         <CreditCard class="size-4 text-muted-foreground" />
         <Label class="text-sm font-medium">{{ t('profile.panel.topup.title') }}</Label>
-        <Badge variant="outline" class="text-xs">{{ t('profile.panel.topup.testMode') }}</Badge>
       </div>
       
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center">

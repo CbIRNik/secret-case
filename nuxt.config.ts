@@ -1,10 +1,21 @@
 import tailwindcss from "@tailwindcss/vite"
 
 const themeInitScript = `(function(){var d=document.documentElement;var m='system';try{var s=window.localStorage.getItem('spinberry-theme-mode');if(s==='light'||s==='dark'||s==='system'){m=s}}catch(_){ }var p=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=m==='dark'||(m==='system'&&p);d.classList.toggle('dark',dark);d.style.colorScheme=dark?'dark':'light';})();`
+type NuxtVitePlugins = NonNullable<
+  Exclude<NonNullable<Parameters<typeof defineNuxtConfig>[0]["vite"]>, undefined>["plugins"]
+>
+// `@tailwindcss/vite` and Nuxt resolve different Vite type instances, so we pin to Nuxt's plugin slot type here.
+const tailwindVitePlugins = tailwindcss() as unknown as NuxtVitePlugins
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: import.meta.dev },
+  nuxtElysia: {
+    module: "~~/backend/elysia",
+    path: "/api",
+    treaty: true,
+    treatyRequestHeaders: ["Cookie", "X-Request-Id"],
+  },
   app: {
     head: {
       script: [
@@ -106,7 +117,7 @@ export default defineNuxtConfig({
     },
   },
   vite: {
-    plugins: [tailwindcss() as any],
+    plugins: tailwindVitePlugins,
   },
   css: ["~/assets/css/main.css"],
   components: [
@@ -115,7 +126,7 @@ export default defineNuxtConfig({
       extensions: ["vue"],
     },
   ],
-  modules: ["@pinia/nuxt", "@vueuse/nuxt", "@nuxtjs/i18n", "shadcn-nuxt"],
+  modules: ["@pinia/nuxt", "@vueuse/nuxt", "@nuxtjs/i18n", "shadcn-nuxt", "nuxt-elysia"],
   i18n: {
     strategy: "no_prefix",
     defaultLocale: "ru",

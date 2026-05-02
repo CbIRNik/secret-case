@@ -298,6 +298,62 @@
     @apply text-sm text-muted-foreground;
   }
 
+  .sales-hero {
+    background:
+      radial-gradient(circle at top left, color-mix(in oklch, var(--primary) 16%, transparent), transparent 32%),
+      linear-gradient(135deg, color-mix(in oklch, var(--primary) 8%, var(--card)) 0%, var(--card) 48%, color-mix(in oklch, var(--warning) 10%, var(--card)) 100%);
+  }
+
+  .profile-hero {
+    background:
+      radial-gradient(circle at top right, color-mix(in oklch, var(--success) 18%, transparent), transparent 34%),
+      linear-gradient(145deg, color-mix(in oklch, var(--primary) 6%, var(--card)) 0%, var(--card) 52%, color-mix(in oklch, var(--accent) 10%, var(--card)) 100%);
+  }
+
+  .sales-chip {
+    @apply inline-flex items-center rounded-full border border-primary/20 bg-background/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground/80;
+  }
+
+  .highlight-card {
+    @apply rounded-2xl border border-border/60 bg-background/90 p-4 shadow-sm backdrop-blur-sm;
+  }
+
+  .highlight-label {
+    @apply block text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground;
+  }
+
+  .highlight-value {
+    @apply mt-2 block text-2xl font-bold tracking-tight;
+  }
+
+  .spotlight-grid {
+    @apply grid gap-3;
+  }
+
+  .spotlight-line {
+    @apply flex items-start gap-3 rounded-2xl border border-border/50 bg-background/80 p-3 text-sm;
+  }
+
+  .spotlight-line p {
+    @apply mt-1 text-muted-foreground;
+  }
+
+  .spotlight-index {
+    @apply inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-primary/10 px-2 text-xs font-bold tracking-[0.16em] text-primary;
+  }
+
+  .sales-product-banner {
+    @apply rounded-[1.75rem] border border-primary/15 bg-background/90 p-5 shadow-sm backdrop-blur-sm;
+  }
+
+  .sales-product-banner-soft {
+    @apply rounded-2xl border border-border/60 bg-muted/40 p-4;
+  }
+
+  .highlight-row {
+    @apply flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-background/90 px-4 py-3 text-sm;
+  }
+
   .spin-cards-animation {
     @apply relative flex h-16 w-20 items-center justify-center;
   }

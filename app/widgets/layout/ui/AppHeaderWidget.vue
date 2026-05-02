@@ -60,8 +60,9 @@ const runtimeConfig = useRuntimeConfig();
 const authProvidersFallback = createAuthProvidersFallback(
   runtimeConfig.public.authProvider,
 );
-const { data: authProviders } = useFetch<AuthProvidersResponse>(
-  "/api/v1/auth/providers",
+const { data: authProviders } = await useAsyncData<AuthProvidersResponse>(
+  "header-auth-providers",
+  () => core.api.auth.providers(),
   {
     default: () => authProvidersFallback,
   },
@@ -259,9 +260,6 @@ onMounted(() => {
           <div class="hidden sm:block">
             <span class="text-lg font-bold tracking-tight">{{
               t("common.appName")
-            }}</span>
-            <span class="ml-1.5 text-xs font-medium text-muted-foreground">{{
-              t("common.beta")
             }}</span>
           </div>
         </NuxtLink>

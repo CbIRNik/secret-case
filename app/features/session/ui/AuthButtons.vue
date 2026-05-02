@@ -12,14 +12,19 @@ const props = defineProps<{
   returnTo?: string;
 }>();
 
+const core = useCore();
 const runtimeConfig = useRuntimeConfig();
 const authProvidersFallback = createAuthProvidersFallback(
   runtimeConfig.public.authProvider,
 );
 
-const { data: authProviders } = useFetch<AuthProvidersResponse>('/api/v1/auth/providers', {
-  default: () => authProvidersFallback,
-});
+const { data: authProviders } = await useAsyncData<AuthProvidersResponse>(
+  'auth-providers-buttons',
+  () => core.api.auth.providers(),
+  {
+    default: () => authProvidersFallback,
+  },
+);
 
 const authMode = computed(() => authProviders.value?.mode ?? authProvidersFallback.mode);
 const enabledProviderIds = computed(() => {

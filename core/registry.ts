@@ -1,5 +1,5 @@
 import type { ICoreRegistry } from './contract';
-import { createMvpApi } from './api';
+import { coreApi } from './api';
 import {
   useAbFlagsStore,
   useCatalogStore,
@@ -12,7 +12,7 @@ import {
   useSpinComposerStore,
   useSpinHistoryStore,
 } from './stores';
-import { ABPlatformApi } from './api/ab-platform';
+import { ABPlatformApi } from '~~/integrations/ab-platform';
 import { ABTestService, getAuthClient, type IABTestService } from './services';
 
 
@@ -26,7 +26,7 @@ function getAbTestService(): IABTestService {
 }
 
 export const CoreRegistry: ICoreRegistry = {
-  api: createMvpApi($fetch),
+  api: coreApi,
   stores: {
     session: useSessionStore,
     spinComposer: useSpinComposerStore,

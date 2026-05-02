@@ -43,8 +43,11 @@ jobs:
           kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n "$NAMESPACE" apply -f infra/k8s/base/configmap.yaml
           kubectl -n "$NAMESPACE" apply -f infra/k8s/base/service.yaml
+          kubectl -n "$NAMESPACE" apply -f infra/k8s/base/admin-service.yaml
           kubectl -n "$NAMESPACE" apply -f infra/k8s/base/hpa.yaml
           kubectl -n "$NAMESPACE" apply -f infra/k8s/base/backup-cronjob.yaml
           envsubst < infra/k8s/base/deployment.yaml | kubectl -n "$NAMESPACE" apply -f -
+          envsubst < infra/k8s/base/admin-deployment.yaml | kubectl -n "$NAMESPACE" apply -f -
           envsubst < infra/k8s/base/ingress.yaml | kubectl -n "$NAMESPACE" apply -f -
           kubectl -n "$NAMESPACE" rollout status deploy/secret-set-app --timeout=300s
+          kubectl -n "$NAMESPACE" rollout status deploy/secret-set-admin-app --timeout=300s

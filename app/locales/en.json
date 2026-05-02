@@ -4,7 +4,6 @@
     "retry": "Retry",
     "loading": "Loading...",
     "close": "Close",
-    "beta": "beta",
     "currencyRub": "RUB",
     "currencyBerries": "berries"
   },
@@ -80,7 +79,6 @@
     "features": "Features",
     "builtWith": "Built With",
     "rights": "All rights reserved.",
-    "demo": "Demo project for educational purposes.",
     "description": "Fair prize draws with transparent 1/N probability. Every spin is recorded and verifiable.",
     "redeemCode": "Redeem Code",
     "featureItems": {
@@ -168,20 +166,17 @@
         "caseBuilder": {
           "title": "Build Your Case, Spin for Prizes",
           "subtitle": "Select up to 20 items, get a transparent quote, and spin with provably fair 1/N odds. Every spin is recorded and verifiable.",
-          "cta": "Start Building",
-          "highlight": "Fair Play Guaranteed"
+          "cta": "Start Building"
         },
         "pricing": {
           "title": "Transparent Pricing, No Surprises",
           "subtitle": "Prices are locked before you spin. See exactly what you pay: average item price plus a small commission. No hidden fees.",
-          "cta": "View History",
-          "highlight": "Price Breakdown Included"
+          "cta": "View History"
         },
         "wallet": {
           "title": "Your Wallet, Your Control",
           "subtitle": "Top up your berry balance, track every transaction, and manage your spin history all in one place.",
-          "cta": "Open Profile",
-          "highlight": "Full Ledger Access"
+          "cta": "Open Profile"
         }
       }
     },
@@ -205,6 +200,29 @@
       "maxCaseSize": "Max Case Size",
       "verifiable": "Verifiable"
     },
+    "sales": {
+      "title": "Cases built to convert attention into spins fast",
+      "badge": "High-conv storefront",
+      "facts": {
+        "fair": "Verifiable odds with no gray-box mechanics",
+        "instant": "Instant outcomes with locked pricing before the spin",
+        "wallet": "Wallet and history fully under user control"
+      }
+    },
+    "steps": {
+      "compose": {
+        "title": "Build a strong case",
+        "description": "Add up to 20 items and immediately see how the upside of the spin changes."
+      },
+      "price": {
+        "title": "Lock a transparent price",
+        "description": "Before launch you see the full quote, discounts, and final amount with no surprises."
+      },
+      "spin": {
+        "title": "Spin and scale the outcome",
+        "description": "Every result is saved in history and the prize can be tracked from your profile right away."
+      }
+    },
     "topItems": {
       "title": "Premium Items",
       "subtitle": "High-value items for bigger cases",
@@ -220,6 +238,9 @@
   },
   "spin": {
     "summary": "Spin Summary",
+    "summaryHint": "Quote, code, and spin live here.",
+    "composeTitle": "Case Builder",
+    "composeDescription": "Build the case, check the quote, and spin with 1 / N odds.",
     "equalOdds": "Equal Odds",
     "equalOddsHint": "Each active item has the same chance to win: 1 / N.",
     "selected": "Selected",
@@ -291,8 +312,9 @@
       "excludeAria": "Exclude item {item}",
       "include": "Include",
       "exclude": "Exclude",
+      "remove": "Remove",
       "selectedTitle": "Selected items",
-      "selectedHint": "Manage your spin cart here: include, exclude, or remove products.",
+      "selectedHint": "Add, exclude, or remove items in one case.",
       "selectedEmpty": "No items selected yet.",
       "selectedEmptyAction": "Open catalog",
       "openCatalog": "Add from catalog",
@@ -325,7 +347,36 @@
     "overview": {
       "title": "Profile",
       "subtitle": "Manage your account and wallet",
-      "notSignedIn": "You are not signed in."
+      "notSignedIn": "You are not signed in.",
+      "hero": {
+        "badge": "Your personal spin control room",
+        "title": "Keep balance, history, and the next winning move in one place",
+        "subtitle": "The profile should not just report numbers. It should push the user toward the next top-up and next case.",
+        "primaryCta": "Build a case",
+        "secondaryCta": "Open history"
+      },
+      "cards": {
+        "balance": "Ready for new spins",
+        "onHold": "Currently on hold",
+        "nextTopup": "Next top-up in berries"
+      },
+      "sales": {
+        "title": "Top-up economics",
+        "subtitle": "Show the value of a top-up before the button click.",
+        "rate": "Current rate",
+        "projected": "Credited with current amount",
+        "recommended": "Recommended check",
+        "recommendedValue": "from 3,000 RUB for active runs"
+      },
+      "momentum": {
+        "title": "Next moves",
+        "topupTitle": "Top up before you browse",
+        "topupText": "It keeps momentum high and removes payment friction when the user is choosing products.",
+        "composeTitle": "Build a case around intent",
+        "composeText": "Shape the set for bigger-ticket wins or for cheaper repeat spins instead of a random mix.",
+        "trackTitle": "Track results in history",
+        "trackText": "Spins, credits, and statuses are already collected in one place for quick repeat launches."
+      }
     },
     "history": {
       "title": "Spin History",
@@ -384,7 +435,6 @@
       "onHoldLabel": "On hold:",
       "topup": {
         "title": "Top Up Wallet",
-        "testMode": "Test Mode",
         "amountPlaceholder": "Amount",
         "minAmountHint": "Minimum top-up: {amount} RUB",
         "rateHint": "Rate: 1 berry = {rate} RUB",

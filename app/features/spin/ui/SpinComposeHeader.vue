@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { ArrowLeft, Cherry } from "lucide-vue-next";
+import { ArrowLeft } from "lucide-vue-next";
 import { Button } from "~/components/ui/button";
 
 defineProps<{
-  badgeLabel: string;
   subtitle: string;
   title: string;
 }>();
@@ -42,10 +41,6 @@ const emit = defineEmits<{
         </div>
       </div>
 
-      <div class="berry-badge hidden min-w-[8.5rem] shrink-0 justify-center sm:inline-flex">
-        <Cherry class="size-4" />
-        <span class="truncate">{{ badgeLabel }}</span>
-      </div>
     </div>
   </div>
 </template>

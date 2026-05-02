@@ -24,7 +24,12 @@ spec:
         - name: migrate
           image: ${IMAGE}
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-lc", "bun run prisma:migrate:deploy"]
+          command:
+            [
+              "sh",
+              "-lc",
+              "if [ \"${MVP_PERSISTENCE_DRIVER:-memory}\" = \"prisma\" ] && [ -f package.json ] && grep -q '\"prisma:migrate:deploy\"' package.json; then bun run prisma:migrate:deploy && bun run prisma:seed; else echo 'Skipping Prisma migrations because script is unavailable or persistence driver is not prisma'; fi",
+            ]
           envFrom:
             - configMapRef:
                 name: secret-set-config

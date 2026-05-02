@@ -1,47 +1,55 @@
 <script setup lang="ts">
+import { ArrowLeft } from 'lucide-vue-next';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Badge } from '~/components/ui/badge';
 import HistoryList from '~~/app/features/history/ui/HistoryList.vue';
+import { useHistoryPage } from '~~/app/features/history/model/useHistoryPage';
 
-const core = useCore();
-const sessionStore = core.stores.session();
-const historyStore = core.stores.spinHistory();
-
-const { data: session } = await useFetch<{ authenticated: boolean }>('/api/v1/auth/session');
-if (!session.value?.authenticated) {
-  await navigateTo('/');
-}
-
-await sessionStore.refreshMe();
-
-if (import.meta.client) {
-  await historyStore.refresh();
-}
-
-onMounted(async () => {
-  await historyStore.refresh();
-});
+const { t } = useI18n();
+const { historyStore, goBack } = useHistoryPage();
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl p-6 space-y-4">
-    <Card>
-      <CardHeader>
-        <CardTitle>Spin History</CardTitle>
-      </CardHeader>
-      <CardContent class="space-y-4">
-        <p class="text-sm text-muted-foreground">Total spins: {{ historyStore.total }}</p>
-        <HistoryList :rows="historyStore.rows" />
+  <main class="min-h-screen pb-12">
+    <div class="border-b bg-background/80 backdrop-blur-sm">
+      <div class="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+        <div class="flex items-center gap-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="h-8 w-8"
+            @click="goBack"
+          >
+            <ArrowLeft class="size-4" />
+          </Button>
+          <div>
+            <h1 class="text-lg font-semibold">{{ t('profile.history.title') }}</h1>
+            <p class="text-xs text-muted-foreground">{{ t('profile.history.subtitle') }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+      <div class="mb-4 flex items-center justify-between">
+        <Badge variant="secondary" class="tabular-nums">
+          {{ t('profile.history.totalSpins', { count: historyStore.total }) }}
+        </Badge>
+      </div>
+
+      <HistoryList :rows="historyStore.rows" />
+
+      <div v-if="historyStore.hasMore" class="mt-6 text-center">
         <Button
-          v-if="historyStore.hasMore"
           data-testid="history-load-more"
           variant="outline"
           :disabled="historyStore.loading"
           @click="historyStore.loadMore"
         >
-          Load more
+          {{ historyStore.loading ? t('common.loading') : t('profile.history.loadMore') }}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   </main>
 </template>

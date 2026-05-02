@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
 async function loginWithMockProvider(path: string, page: Page) {
-  await page.goto(`/api/v1/auth/mock-login?provider=google&returnTo=${encodeURIComponent(path)}`)
+  await page.goto(`/api/v1/auth/mock-login?provider=google&returnTo=${encodeURIComponent(path)}`, {
+    waitUntil: 'domcontentloaded',
+  })
   await expect(page.getByTestId('profile-menu-trigger')).toBeVisible({ timeout: 15000 })
 }
 
 test.describe('Header responsive layout', () => {
   test('keeps nav separated from controls around 930px', async ({ page }) => {
     await page.setViewportSize({ width: 930, height: 900 })
-    await page.goto('/')
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
 
     const logo = page.getByTestId('header-logo-link')
     const nav = page.getByTestId('header-nav')
@@ -32,7 +34,7 @@ test.describe('Header responsive layout', () => {
 
   test('stays vertically stable on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
 
     const header = page.getByTestId('app-header')
     const logo = page.getByTestId('header-logo-link')
@@ -74,7 +76,7 @@ test.describe('Header responsive layout', () => {
 
   test('keeps locale and theme controls aligned and width-stable across reload', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/')
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
 
     const localeControl = page.getByTestId('header-locale-control')
     const themeControl = page.getByTestId('header-theme-control')

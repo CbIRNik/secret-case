@@ -1,4 +1,7 @@
 import type {
+  ICoreApi,
+} from "./api/contract";
+import type {
   useAbFlagsStore,
   useCatalogStore,
   useGiftCodesStore,
@@ -9,12 +12,11 @@ import type {
   useSessionStore,
   useSpinComposerStore,
   useSpinHistoryStore,
-} from './stores';
-import type { getAuthClient, IABTestService } from './services';
-import type { createMvpApi } from './api';
+} from "./stores";
+import type { getAuthClient, IABTestService } from "./services";
 
 export interface ICoreRegistry {
-  readonly api: ReturnType<typeof createMvpApi>;
+  readonly api: ICoreApi;
   readonly stores: {
     session: typeof useSessionStore;
     spinComposer: typeof useSpinComposerStore;

@@ -1,0 +1,14 @@
+<script setup lang="ts">
+import { buildAdminPanelUrl } from '~~/app/features/admin/model/admin-panel';
+
+definePageMeta({ middleware: 'admin' });
+
+await navigateTo(buildAdminPanelUrl('/integrations'), {
+  external: true,
+  redirectCode: 302,
+});
+</script>
+
+<template>
+  <div class="py-8 text-sm text-muted-foreground">Redirecting to integrations…</div>
+</template>

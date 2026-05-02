@@ -10,6 +10,14 @@ bun install
 bun run dev
 ```
 
+Admin UI entrypoint: `http://localhost:3000/admin`
+
+Temporary admin credentials bootstrap (form auth):
+- Username: `admin`
+- Password: `admin`
+- API endpoints: `POST /api/v1/auth/admin/login`, `POST /api/v1/auth/admin/register`
+- ⚠️ Temporary-only: credentials flow currently keeps registered passwords in process memory and must be replaced with hashed persistent storage before production use.
+
 ## E2E
 ```bash
 bun run test:e2e:install
@@ -202,7 +210,8 @@ git checkout main
 ## Infra manifests
 K8s base manifests are in `infra/k8s/base/`:
 - `deployment.yaml` (rolling update + DB migration initContainer)
-- `service.yaml`, `ingress.yaml` (TLS + cache headers)
+- `admin-deployment.yaml` (dedicated admin pod/deployment)
+- `service.yaml`, `admin-service.yaml`, `ingress.yaml` (TLS + cache headers + admin routing)
 - `configmap.yaml`, `secret.example.yaml`
 - `hpa.yaml`
 - `backup-cronjob.yaml`

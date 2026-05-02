@@ -1,0 +1,27 @@
+FROM oven/bun:1.2.18-slim AS runtime
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY .output ./.output
+COPY prisma ./prisma
+COPY prisma.config.ts ./prisma.config.ts
+
+WORKDIR /app/.output/server
+RUN bun -e "const fs = require('fs'); const path = './package.json'; const pkg = JSON.parse(fs.readFileSync(path, 'utf8')); delete pkg.dependencies['.prisma']; fs.writeFileSync(path, JSON.stringify(pkg, null, 2));" \
+  && mkdir -p /tmp/prisma-client \
+  && cp -R node_modules/.prisma /tmp/prisma-client/.prisma \
+  && rm -rf node_modules \
+  && bun install --production --ignore-scripts \
+  && cp -R /tmp/prisma-client/.prisma ./node_modules/.prisma
+
+WORKDIR /app
+RUN chown -R bun:bun /app
+
+USER bun
+EXPOSE 3000
+CMD ["bun", ".output/server/index.mjs"]

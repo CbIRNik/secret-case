@@ -1,11 +1,7 @@
 <script setup lang="ts">
 const links = [
-  { to: '/admin/dashboard', label: 'Dashboard' },
-  { to: '/admin/users', label: 'Users' },
-  { to: '/admin/anti-fraud', label: 'Anti-fraud' },
-  { to: '/admin/config', label: 'Config' },
-  { to: '/admin/audit', label: 'Audit' },
-  { to: '/admin/experiments', label: 'AB Experiments' },
+  { to: '/admin/integrations', label: 'Integrations' },
+  { to: '/admin/service-control', label: 'Service control' },
 ];
 
 const route = useRoute();

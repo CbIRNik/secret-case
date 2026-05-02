@@ -1,4 +1,5 @@
 import { NOTIFICATIONS_DROPDOWN_PAGE_SIZE } from '~~/shared/config/notifications'
+import type { NotificationDto } from '~~/core/contracts/api'
 
 const LIVE_SYNC_INTERVAL_MS = 12_000
 
@@ -36,8 +37,8 @@ export function useRealtimeUiEvents() {
 
       const previousTopupNotificationIds = new Set(
         notificationsStore.unreadPreviewItems
-          .filter((item) => item.type === "WALLET_TOPUP_CONFIRMED")
-          .map((item) => item.id),
+          .filter((item: NotificationDto) => item.type === "WALLET_TOPUP_CONFIRMED")
+          .map((item: NotificationDto) => item.id),
       )
 
       const tasks: Array<Promise<unknown>> = [
@@ -56,7 +57,7 @@ export function useRealtimeUiEvents() {
       await Promise.allSettled(tasks)
 
       const newTopupNotifications = notificationsStore.unreadPreviewItems
-        .filter((item) =>
+        .filter((item: NotificationDto) =>
           item.type === "WALLET_TOPUP_CONFIRMED" && !previousTopupNotificationIds.has(item.id),
         )
 

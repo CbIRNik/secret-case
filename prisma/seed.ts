@@ -1,13 +1,20 @@
 import { PrismaPg } from "@prisma/adapter-pg"
 import {
+  CurrencyCode,
   GiftCodeStatus,
   PrismaClient,
+  ProductSource,
+  ProductStatus,
   PromoStatus,
   PromoType,
   Role,
   UserStatus,
 } from "@prisma/client"
 import { Pool } from "pg"
+import {
+  DEFAULT_CATALOG_PRODUCTS,
+  SEED_CATALOG_USER_ID,
+} from "../backend/lib/catalog/default-products"
 
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL
@@ -25,12 +32,14 @@ const prisma = createPrismaClient()
 
 async function ensureSeedUser() {
   const user = await prisma.user.upsert({
-    where: { email: "seed@spinberry.local" },
+    where: { id: SEED_CATALOG_USER_ID },
     update: {
       name: "SpinBerry Seed",
       status: UserStatus.ACTIVE,
+      email: "seed@spinberry.local",
     },
     create: {
+      id: SEED_CATALOG_USER_ID,
       email: "seed@spinberry.local",
       name: "SpinBerry Seed",
       status: UserStatus.ACTIVE,
@@ -51,6 +60,20 @@ async function ensureSeedUser() {
     },
   })
 
+  await prisma.userRole.upsert({
+    where: {
+      userId_role: {
+        userId: user.id,
+        role: Role.SELLER,
+      },
+    },
+    update: {},
+    create: {
+      userId: user.id,
+      role: Role.SELLER,
+    },
+  })
+
   await prisma.wallet.upsert({
     where: { userId: user.id },
     update: {},
@@ -62,6 +85,35 @@ async function ensureSeedUser() {
   })
 
   return user
+}
+
+async function ensureCatalogProducts() {
+  for (const product of DEFAULT_CATALOG_PRODUCTS) {
+    await prisma.product.upsert({
+      where: { id: product.id },
+      update: {
+        sellerId: product.sellerId,
+        source: product.source as ProductSource,
+        title: product.title,
+        priceMinor: product.priceMinor,
+        currency: product.currency as CurrencyCode,
+        status: product.status as ProductStatus,
+        version: product.version,
+        deletedAt: null,
+      },
+      create: {
+        id: product.id,
+        sellerId: product.sellerId,
+        source: product.source as ProductSource,
+        title: product.title,
+        priceMinor: product.priceMinor,
+        currency: product.currency as CurrencyCode,
+        stock: 1,
+        status: product.status as ProductStatus,
+        version: product.version,
+      },
+    })
+  }
 }
 
 async function ensurePromoCodes(issuerId: string) {
@@ -122,6 +174,7 @@ async function ensureGiftCode(issuerId: string) {
 
 async function main() {
   const seedUser = await ensureSeedUser()
+  await ensureCatalogProducts()
   await ensurePromoCodes(seedUser.id)
   await ensureGiftCode(seedUser.id)
 }
